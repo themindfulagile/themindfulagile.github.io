@@ -1,0 +1,963 @@
+"use strict";
+/* ====================================================================
+   DADOS
+   ==================================================================== */
+const N = 6; // ano 0 + 5 anos
+const STORE_KEY = "planoFinanceiro5anos.v1";
+
+function arr(v){ return Array.from({length:N}, (_,i)=> typeof v === "function" ? v(i) : v); }
+function grow(base, from, rate){ return arr(i => i < from ? null : +(base*Math.pow(1+rate, i-from+1)).toFixed(2)); }
+
+function exemplo(){
+  const inf = 0.02;
+  const ext = (a,b,c) => [a,b,c, +(c*(1+inf)).toFixed(2), +(c*(1+inf)**2).toFixed(2), +(c*(1+inf)**3).toFixed(2)];
+  const base = {
+    meta:{empresa:"Mindful Agile, Unipessoal Lda", projeto:"Formação e Consultoria em Agile e Liderança", anoInicio:2027, mesesAno0:12},
+    geral:{irc:15, derrama:1.5, tsu:23.75, ssTrab:11, seguroAT:1, ivaVendas:23, ivaCompras:23, pmr:30, pmp:30, reservaLegal:5, dividendos:0},
+    vendas:[{nome:"Formação e Consultoria (dias faturáveis)", qtd:[90,120,132,132,132,132], preco:ext(650,700,750)}],
+    fse:[
+      {nome:"Trabalhos especializados (contabilidade, site, vídeo)", fixo:true, valores:ext(8850,3900,2400)},
+      {nome:"Publicidade, branding e eventos", fixo:true, valores:ext(4225,3000,2000)},
+      {nome:"Deslocações e estadas (Europa)", fixo:true, valores:ext(2000,3000,4000)},
+      {nome:"Software e ferramentas", fixo:true, valores:ext(1300,1000,1200)},
+      {nome:"Seguro de responsabilidade civil", fixo:true, valores:ext(500,500,600)},
+      {nome:"Constituição da sociedade", fixo:true, valores:[400,0,0,0,0,0]},
+      {nome:"Margem / imprevistos", fixo:true, valores:ext(1000,1500,2000)}
+    ],
+    pessoal:[{nome:"Fundador e gerente", n:[1,1,1,1,1,1], salario:2000, meses:14}],
+    outrosPessoal:ext(1500,1500,2000),
+    capex:[],
+    capital:{social:30000, suplementares:[0,0,0,0,0,0]},
+    emprestimos:[],
+    tesouraria:{minimo:13606, taxaCP:6, limiar:50000, taxaAplic:2},
+    avaliacao:{rf:3.8, beta:1, rm:8, premio:0, g:1},
+    sim:{vol:0, preco:0, fse:0, pessoal:0, risco:0}
+  };
+  const variante = (qtd, preco) => { const c = JSON.parse(JSON.stringify(base)); c.vendas[0].qtd = qtd; c.vendas[0].preco = preco; return c; };
+  base.cenarios = [
+    {nome:"Conservador (plano)", dados: variante([60,80,90,90,90,90], ext(600,625,650))},
+    {nome:"Base (plano)", dados: JSON.parse(JSON.stringify(base))},
+    {nome:"Otimista (plano, limitado a 144 dias)", dados: variante([110,140,144,144,144,144], ext(700,750,800))}
+  ];
+  return base;
+}
+
+function branco(){
+  return {
+    meta:{empresa:"", projeto:"", anoInicio:new Date().getFullYear()+1, mesesAno0:12},
+    geral:{irc:15, derrama:1.5, tsu:23.75, ssTrab:11, seguroAT:1, ivaVendas:23, ivaCompras:23, pmr:30, pmp:30, reservaLegal:5, dividendos:0},
+    vendas:[{nome:"Produto / serviço 1", qtd:arr(0), preco:arr(0)}],
+    fse:[{nome:"Contabilidade", fixo:true, valores:arr(0)},{nome:"Rendas", fixo:true, valores:arr(0)}],
+    pessoal:[{nome:"Gerência", n:arr(0), salario:0, meses:14}],
+    outrosPessoal:arr(0),
+    capex:[],
+    capital:{social:5000, suplementares:arr(0)},
+    emprestimos:[],
+    tesouraria:{minimo:5000, taxaCP:6, limiar:50000, taxaAplic:2},
+    avaliacao:{rf:3.8, beta:1, rm:8, premio:0, g:1},
+    sim:{vol:0, preco:0, fse:0, pessoal:0, risco:0},
+    cenarios:[]
+  };
+}
+
+/* ====================================================================
+   MOTOR DE CÁLCULO (função pura)
+   ==================================================================== */
+const num = v => { const x = +v; return isFinite(x) ? x : 0; };
+const sum = a => a.reduce((s,x)=>s+x,0);
+
+function calcular(S){
+  const g = S.geral, T = S.tesouraria, A = S.avaliacao;
+  const irc = num(g.irc)/100, derr = num(g.derrama)/100, tsu = num(g.tsu)/100, ssT = num(g.ssTrab)/100, at = num(g.seguroAT)/100;
+  const ivaV = num(g.ivaVendas)/100, ivaC = num(g.ivaCompras)/100;
+  const taxRate = irc + derr;
+  // simulador: ajustes percentuais aplicados por cima dos pressupostos
+  const sim = S.sim || {};
+  const kVol = 1 + num(sim.vol)/100, kPreco = 1 + num(sim.preco)/100, kFse = 1 + num(sim.fse)/100, kSal = 1 + num(sim.pessoal)/100;
+  const R = {anos:[], meses:[], qtdTotal:arr(0)};
+  const keys = ["vendas","fse","fseFixos","pessoalBase","tsu","seguroAT","outrosPessoal","pessoal","ebitda","depr","ebit",
+    "jurosObtidos","jurosEmp","jurosCP","jurosSuportados","ebt","irc","derrama","imposto","rl",
+    "clientes","fornecedores","estado","estadoIRC","fmOp","fmTotal","varFM","varFMop","capex","afl","capitalEntradas","capitalAcum",
+    "empDesemb","empReemb","empDivida","cpNovo","cpReemb","dividendos","reservas","resTransitados","cp","caixaIni","caixa",
+    "ativo","passivo","passivoCorrente","check","fcff","prejReporte"];
+  keys.forEach(k => R[k] = arr(0));
+
+  // amortizações e capex
+  for (let t=0;t<N;t++){
+    R.anos[t] = num(S.meta.anoInicio) + t;
+    R.meses[t] = t===0 ? Math.min(12, Math.max(1, num(S.meta.mesesAno0)||12)) : 12;
+  }
+  S.capex.forEach(c => {
+    const a = Math.round(num(c.ano)), v = num(c.valor), vida = Math.max(0, Math.round(num(c.vida)));
+    if (a<0 || a>=N || v<=0) return;
+    R.capex[a] += v;
+    if (vida>0) for (let t=a;t<Math.min(N,a+vida);t++) R.depr[t] += v/vida;
+  });
+  // empréstimos (capital em dívida no início de cada ano, reembolso constante após carência)
+  const emp = S.emprestimos.map(e => {
+    const a = Math.round(num(e.ano)), v = num(e.valor), r = num(e.taxa)/100;
+    const prazo = Math.max(1, Math.round(num(e.prazo))), car = Math.min(prazo-1, Math.max(0, Math.round(num(e.carencia))));
+    const amort = v/(prazo-car), out = arr(0), juros = arr(0), reemb = arr(0), desemb = arr(0);
+    let saldo = 0;
+    for (let t=0;t<N;t++){
+      if (t===a){ saldo += v; desemb[t] = v; }
+      if (t>=a && saldo>0){
+        juros[t] = saldo*r;
+        if (t >= a+car && t <= a+prazo-1){ const p = Math.min(saldo, amort); reemb[t] = p; saldo -= p; }
+      }
+      out[t] = saldo;
+    }
+    return {out, juros, reemb, desemb};
+  });
+
+  let caixaAnt = 0, cpAnt = 0, fmAnt = 0, fmOpAnt = 0, prej = 0, rlAnt = 0, capAcum = 0, reservas = 0, transit = 0;
+  for (let t=0;t<N;t++){
+    const m = R.meses[t];
+    // rendimentos e gastos
+    R.vendas[t] = sum(S.vendas.map(v => num(v.qtd[t])*kVol*num(v.preco[t])*kPreco));
+    R.qtdTotal[t] = sum(S.vendas.map(v => num(v.qtd[t])*kVol));
+    R.fse[t] = sum(S.fse.map(f => num(f.valores[t])*kFse));
+    R.fseFixos[t] = sum(S.fse.map(f => f.fixo ? num(f.valores[t])*kFse : 0));
+    R.pessoalBase[t] = sum(S.pessoal.map(p => num(p.n[t])*num(p.salario)*kSal*num(p.meses)*(m/12)));
+    R.tsu[t] = R.pessoalBase[t]*tsu;
+    R.seguroAT[t] = R.pessoalBase[t]*at;
+    R.outrosPessoal[t] = num(S.outrosPessoal[t]);
+    R.pessoal[t] = R.pessoalBase[t] + R.tsu[t] + R.seguroAT[t] + R.outrosPessoal[t];
+    R.ebitda[t] = R.vendas[t] - R.fse[t] - R.pessoal[t];
+    R.ebit[t] = R.ebitda[t] - R.depr[t];
+    // resultados financeiros (sobre saldos do início do ano, sem circularidade)
+    R.jurosObtidos[t] = Math.max(0, caixaAnt - num(T.limiar)) * num(T.taxaAplic)/100;
+    R.jurosEmp[t] = sum(emp.map(e => e.juros[t]));
+    R.jurosCP[t] = cpAnt * num(T.taxaCP)/100;
+    R.jurosSuportados[t] = R.jurosEmp[t] + R.jurosCP[t];
+    R.ebt[t] = R.ebit[t] + R.jurosObtidos[t] - R.jurosSuportados[t];
+    // impostos: reporte de prejuízos sem limite temporal, dedução até 65% do lucro tributável
+    let mc = R.ebt[t];
+    if (mc < 0){ prej += -mc; mc = 0; }
+    else { const ded = Math.min(prej, 0.65*mc); prej -= ded; mc -= ded; }
+    R.prejReporte[t] = prej;
+    R.irc[t] = mc*irc;
+    R.derrama[t] = Math.max(0, R.ebt[t])*derr;
+    R.imposto[t] = R.irc[t] + R.derrama[t];
+    R.rl[t] = R.ebt[t] - R.imposto[t];
+    // aplicação do resultado do ano anterior
+    let div = 0;
+    if (t>0){
+      if (rlAnt > 0){
+        const res = rlAnt*num(g.reservaLegal)/100; div = rlAnt*num(g.dividendos)/100;
+        reservas += res; transit += rlAnt - res - div;
+      } else transit += rlAnt;
+    }
+    R.dividendos[t] = div;
+    // fundo de maneio
+    const diasOp = m*365/12;
+    R.clientes[t] = R.vendas[t]*(1+ivaV)*num(g.pmr)/diasOp;
+    R.fornecedores[t] = (R.fse[t] + R.outrosPessoal[t])*(1+ivaC)*num(g.pmp)/diasOp;
+    const ivaMes = Math.max(0, R.vendas[t]*ivaV - (R.fse[t]+R.outrosPessoal[t])*ivaC)/m;
+    const ssMes = R.pessoalBase[t]*(tsu+ssT)/Math.max(1, sum(S.pessoal.map(p=>num(p.meses)))/Math.max(1,S.pessoal.length)) ;
+    R.estadoIRC[t] = R.imposto[t];
+    R.estado[t] = ivaMes + ssMes + R.estadoIRC[t];
+    R.fmOp[t] = R.clientes[t] - R.fornecedores[t] - (ivaMes + ssMes);
+    R.fmTotal[t] = R.clientes[t] - R.fornecedores[t] - R.estado[t];
+    R.varFM[t] = R.fmTotal[t] - fmAnt;
+    R.varFMop[t] = R.fmOp[t] - fmOpAnt;
+    // financiamento
+    R.capitalEntradas[t] = (t===0 ? num(S.capital.social) : 0) + num(S.capital.suplementares[t]);
+    capAcum += R.capitalEntradas[t];
+    R.capitalAcum[t] = capAcum;
+    R.empDesemb[t] = sum(emp.map(e => e.desemb[t]));
+    R.empReemb[t] = sum(emp.map(e => e.reemb[t]));
+    R.empDivida[t] = sum(emp.map(e => e.out[t]));
+    R.cpReemb[t] = cpAnt;
+    // tesouraria
+    R.caixaIni[t] = caixaAnt;
+    let caixa = caixaAnt + R.rl[t] + R.depr[t] - R.varFM[t] - R.capex[t] + R.capitalEntradas[t]
+              + R.empDesemb[t] - R.empReemb[t] - R.cpReemb[t] - div;
+    const minimo = num(T.minimo);
+    R.cpNovo[t] = caixa < minimo ? minimo - caixa : 0;
+    caixa += R.cpNovo[t];
+    R.caixa[t] = caixa;
+    // balanço
+    R.afl[t] = sum(R.capex.slice(0,t+1)) - sum(R.depr.slice(0,t+1));
+    R.reservas[t] = reservas; R.resTransitados[t] = transit;
+    R.cp[t] = capAcum + reservas + transit + R.rl[t];
+    R.ativo[t] = R.afl[t] + R.clientes[t] + R.caixa[t];
+    R.passivoCorrente[t] = R.fornecedores[t] + R.estado[t] + R.cpNovo[t];
+    R.passivo[t] = R.passivoCorrente[t] + R.empDivida[t];
+    R.check[t] = R.ativo[t] - R.cp[t] - R.passivo[t];
+    // FCFF (ótica do projeto)
+    const impEbit = R.ebit[t] > 0 ? R.ebit[t]*taxRate : 0;
+    R.fcff[t] = R.ebit[t] - impEbit + R.depr[t] - R.varFMop[t] - R.capex[t];
+
+    caixaAnt = caixa; cpAnt = R.cpNovo[t]; fmAnt = R.fmTotal[t]; fmOpAnt = R.fmOp[t]; rlAnt = R.rl[t];
+  }
+
+  // custo do capital
+  const ke = (num(A.rf) + num(A.beta)*(num(A.rm)-num(A.rf)) + num(A.premio) + num(sim.risco))/100;
+  const kdRef = S.emprestimos.length ? sum(S.emprestimos.map(e=>num(e.taxa)*num(e.valor)))/Math.max(1,sum(S.emprestimos.map(e=>num(e.valor))))/100 : num(T.taxaCP)/100;
+  const kd = kdRef*(1-taxRate);
+  // pesos pela estrutura de financiamento inicial (capital realizado vs. empréstimos do ano 0)
+  const E0 = Math.max(0, R.capitalEntradas[0]), D0 = Math.max(0, R.empDesemb[0]);
+  const wE = (E0 + D0) > 0 ? E0/(E0+D0) : 1, wD = 1 - wE;
+  const wacc = wE*ke + wD*kd;
+  const gr = num(A.g)/100;
+  const fator = arr(t => 1/Math.pow(1+wacc, t));
+  const vr = R.afl[N-1] + R.fmOp[N-1];
+  const perp = wacc > gr ? R.fcff[N-1]*(1+gr)/(wacc-gr) : NaN;
+  const fluxVR = R.fcff.map((f,t)=> t===N-1 ? f+vr : f);
+  const fluxPerp = R.fcff.map((f,t)=> t===N-1 ? f+(isFinite(perp)?perp:0) : f);
+  const val = fl => sum(fl.map((f,t)=>f*fator[t]));
+  const desc = fl => { let c=0; return fl.map((f,t)=> c += f*fator[t]); };
+  const tir = fl => {
+    const npv = r => sum(fl.map((f,t)=> f/Math.pow(1+r,t)));
+    if (!(fl.some(f=>f<0) && fl.some(f=>f>0))) return NaN;
+    let lo=-0.99, hi=10, flo=npv(lo), fhi=npv(hi);
+    if (flo*fhi > 0) return NaN;
+    for (let i=0;i<200;i++){ const mid=(lo+hi)/2, fm=npv(mid); if (flo*fm<=0){hi=mid;fhi=fm;} else {lo=mid;flo=fm;} }
+    return (lo+hi)/2;
+  };
+  const payback = fl => {
+    const c = desc(fl);
+    if (c[0] >= 0) return 0;
+    for (let t=1;t<N;t++) if (c[t] >= 0){ const d = fl[t]*fator[t]; return (t-1) + (d ? -c[t-1]/d : 0); }
+    return NaN;
+  };
+  R.val = {ke, kd, wE, wD, wacc, g:gr, fator, vr, perp, fluxVR, fluxPerp,
+    descVR: desc(fluxVR), descPerp: desc(fluxPerp),
+    valVR: val(fluxVR), valPerp: isFinite(perp) ? val(fluxPerp) : NaN,
+    tirVR: tir(fluxVR), tirPerp: isFinite(perp) ? tir(fluxPerp) : NaN,
+    pbVR: payback(fluxVR), pbPerp: isFinite(perp) ? payback(fluxPerp) : NaN};
+
+  // rácios e ponto crítico
+  const div0 = (a,b) => b ? a/b : NaN;
+  const precoMedio = arr(t => R.qtdTotal[t] ? R.vendas[t]/R.qtdTotal[t] : NaN);
+  R.rac = {
+    custosFixos: arr(t => R.fseFixos[t] + R.pessoal[t] + R.depr[t] + R.jurosSuportados[t]),
+    custosVar: arr(t => R.fse[t] - R.fseFixos[t]),
+  };
+  R.rac.pontoCritico = arr(t => { const mcr = 1 - div0(R.rac.custosVar[t], R.vendas[t]); return R.vendas[t] > 0 && mcr > 0 ? R.rac.custosFixos[t]/mcr : NaN; });
+  R.rac.pcQtd = arr(t => div0(R.rac.pontoCritico[t], precoMedio[t]));
+  R.rac.margemSeg = arr(t => div0(R.vendas[t] - R.rac.pontoCritico[t], R.vendas[t]));
+  R.rac.margemEbitda = arr(t => div0(R.ebitda[t], R.vendas[t]));
+  R.rac.margemOp = arr(t => div0(R.ebit[t], R.vendas[t]));
+  R.rac.margemLiq = arr(t => div0(R.rl[t], R.vendas[t]));
+  R.rac.roa = arr(t => div0(R.ebit[t], R.ativo[t]));
+  R.rac.roe = arr(t => div0(R.rl[t], R.cp[t]));
+  R.rac.rotacao = arr(t => div0(R.vendas[t], R.ativo[t]));
+  R.rac.liquidez = arr(t => div0(R.clientes[t] + R.caixa[t], R.passivoCorrente[t]));
+  R.rac.autonomia = arr(t => div0(R.cp[t], R.ativo[t]));
+  R.rac.solvab = arr(t => div0(R.cp[t], R.passivo[t]));
+  R.rac.endiv = arr(t => div0(R.passivo[t], R.ativo[t]));
+  R.rac.cobertura = arr(t => R.jurosSuportados[t] ? R.ebit[t]/R.jurosSuportados[t] : NaN);
+  R.rac.precoMedio = precoMedio;
+  return R;
+}
+
+/* ====================================================================
+   INTERFACE
+   ==================================================================== */
+let S, R, tabAtual = "resumo";
+const TABS = [["resumo","Resumo"],["pressupostos","Pressupostos"],["dr","Demonstração de Resultados"],["balanco","Balanço"],["tesouraria","Tesouraria"],["avaliacao","Avaliação"],["racios","Rácios e Ponto Crítico"],["analise","Sensibilidade e Cenários"]];
+const $ = id => document.getElementById(id);
+
+/* ---------- estilos visuais ---------- */
+const TEMA_KEY = "planoFinanceiro5anos.tema";
+const PALETAS = {
+  mindful:{nome:"Mindful Agile", vendas:"#0086a7", gastos:"#b8d4dc", rl:"#6cc417", caixa:"#0b2530", caixaPonto:"#fff",
+    grelha:"#e3ecef", eixo:"#8fa9b2", texto:"#5b707a", tinta:"#0f2730", desce:"#12b5cf", sobe:"#0b2530", vazio:"#eef3f5",
+    heatNeg: t => `hsl(6 65% ${93 - 18*(1-t)}%)`, heatPos: t => `hsl(${190 - 100*t} ${55 + 15*t}% ${92 - 22*t}%)`},
+  classico:{nome:"Clássico", vendas:"#1f6f5c", gastos:"#c9c3b0", rl:"#d08a3c", caixa:"#28323a", caixaPonto:"#28323a",
+    grelha:"#ebe9e2", eixo:"#9a978c", texto:"#66706c", tinta:"#1d2321", desce:"#b3412e", sobe:"#1f6f5c", vazio:"#f1f0ec",
+    heatNeg: t => `hsl(8 60% ${92 - 20*(1-t)}%)`, heatPos: t => `hsl(160 40% ${93 - 30*t}%)`}
+};
+let tema = "mindful";
+const P = () => PALETAS[tema] || PALETAS.mindful;
+function aplicarTema(t, render){
+  tema = PALETAS[t] ? t : "mindful";
+  document.documentElement.dataset.theme = tema;
+  try { localStorage.setItem(TEMA_KEY, tema); } catch(e){}
+  const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = tema === "mindful" ? "#0b2530" : "#ffffff";
+  const b = $("btnTema"); if (b) { const outro = tema === "mindful" ? "classico" : "mindful"; b.textContent = "Estilo: " + PALETAS[tema].nome; b.title = "Mudar para o estilo " + PALETAS[outro].nome; }
+  if (render && R) renderSaidas();
+}
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fEur = new Intl.NumberFormat("pt-PT",{maximumFractionDigits:0,useGrouping:"always"});
+const fDec = new Intl.NumberFormat("pt-PT",{minimumFractionDigits:1,maximumFractionDigits:1});
+const eur = v => isFinite(v) ? fEur.format(Math.round(v) || 0) : "—";
+const pct = v => isFinite(v) ? fDec.format(v*100) + "%" : "—";
+const x2 = v => isFinite(v) ? fDec.format(v) : "—";
+
+function toast(msg){ const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast._h); toast._h = setTimeout(()=>t.classList.remove("on"), 2200); }
+function guardarLocal(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch(e){} }
+function lerLocal(){ try { const s = localStorage.getItem(STORE_KEY); return s ? JSON.parse(s) : null; } catch(e){ return null; } }
+
+function normalizar(s){
+  const b = branco();
+  const o = Object.assign({}, b, s || {});
+  ["meta","geral","capital","tesouraria","avaliacao","sim"].forEach(k => o[k] = Object.assign({}, b[k], (s||{})[k] || {}));
+  const fix = a => arr(i => num((a||[])[i]));
+  o.vendas = (o.vendas||[]).map(v => ({nome:v.nome||"", qtd:fix(v.qtd), preco:fix(v.preco)}));
+  o.fse = (o.fse||[]).map(f => ({nome:f.nome||"", fixo:f.fixo!==false, valores:fix(f.valores)}));
+  o.pessoal = (o.pessoal||[]).map(p => ({nome:p.nome||"", n:fix(p.n), salario:num(p.salario), meses:num(p.meses)||14}));
+  o.outrosPessoal = fix(o.outrosPessoal);
+  o.capital.suplementares = fix(o.capital.suplementares);
+  o.capex = (o.capex||[]).map(c => ({nome:c.nome||"", ano:num(c.ano), valor:num(c.valor), vida:num(c.vida)}));
+  o.emprestimos = (o.emprestimos||[]).map(e => ({nome:e.nome||"", ano:num(e.ano), valor:num(e.valor), taxa:num(e.taxa), prazo:num(e.prazo)||1, carencia:num(e.carencia)}));
+  o.sim = Object.assign({vol:0, preco:0, fse:0, pessoal:0, risco:0}, (s||{}).sim || {});
+  o.cenarios = ((s||{}).cenarios || []).filter(c => c && c.dados).map(c => ({nome:String(c.nome||"Cenário"), dados:c.dados}));
+  return o;
+}
+
+/* ---------- tabelas de saída ---------- */
+function anosHead(extra){ return `<thead><tr><th>${extra||""}</th>${R.anos.map((a,t)=>`<th>${a}${t===0?" <span class='note'>(ano 0)</span>":""}</th>`).join("")}</tr></thead>`; }
+function linha(lbl, vals, cls, fmt){
+  fmt = fmt || eur;
+  return `<tr class="${cls||""}"><td class="lbl">${lbl}</td>${vals.map(v=>`<td class="${v<0?"neg":""}">${fmt(v)}</td>`).join("")}</tr>`;
+}
+function sec(lbl){ return `<tr class="sec"><td colspan="${N+1}">${lbl}</td></tr>`; }
+const neg = a => a.map(v=>-v);
+
+/* ---------- simulador ---------- */
+const SLIDERS = [
+  ["vol","Volume de vendas (quantidades)",-50,50,1,"%","Ajusta todas as quantidades vendidas"],
+  ["preco","Preço de venda",-30,30,1,"%","Ajusta todos os preços unitários"],
+  ["fse","Fornecimentos e serviços externos",-30,50,1,"%","Ajusta todas as rubricas de FSE"],
+  ["pessoal","Remunerações",-30,50,1,"%","Ajusta os salários brutos (e encargos)"],
+  ["risco","Prémio de risco adicional",0,10,0.5,"pp","Soma-se ao custo do capital próprio"]
+];
+const SLIDERS_DIRETOS = [
+  ["capital.social","Capital social",0,100000,1000,"€"],
+  ["avaliacao.g","Crescimento na perpetuidade",0,3,0.25,"%"],
+  ["geral.pmr","Prazo médio de recebimento",0,120,5,"dias"]
+];
+function simAtivo(){ return SLIDERS.some(([k]) => num(S.sim[k]) !== 0); }
+function fmtSl(v, u){ return u==="€" ? eur(v)+" €" : u==="dias" ? v+" dias" : fDec.format(v)+" "+u; }
+function renderSimulador(){
+  const s = SLIDERS.map(([k,l,mn,mx,st,u,sub]) => `<div class="sl"><div class="top"><span>${l}</span><b id="slv-${k}" class="${num(S.sim[k])?"chg":""}">${(num(S.sim[k])>0?"+":"")+fDec.format(num(S.sim[k]))} ${u}</b></div>
+      <input type="range" min="${mn}" max="${mx}" step="${st}" value="${num(S.sim[k])}" data-sim="${k}" aria-label="${l}"><span class="sub">${sub}</span></div>`).join("");
+  const d = SLIDERS_DIRETOS.map(([path,l,mn,mx,st,u]) => { const v = num(getPath(S,path)); return `<div class="sl"><div class="top"><span>${l}</span><b id="sld-${path.replace(".","-")}">${fmtSl(v,u)}</b></div>
+      <input type="range" min="${mn}" max="${mx}" step="${st}" value="${v}" data-direto="${path}" data-u="${u}" aria-label="${l}"><span class="sub">Altera o pressuposto</span></div>`; }).join("");
+  return `<div class="card no-print" id="simCard"><h2>Simulador</h2>
+    <p class="hint">Arraste para testar cenários em tempo real: todos os mapas e indicadores são recalculados. Os ajustes percentuais aplicam-se por cima dos pressupostos e não os alteram.</p>
+    <div class="sim">${s}${d}</div>
+    <div class="simbar"><button id="simReset">Repor ajustes</button><button id="simAplicar" title="Grava os ajustes nos pressupostos e repõe os sliders a zero">Aplicar aos pressupostos</button>
+    <span class="note">Dica: no separador "Sensibilidade e Cenários" pode procurar o valor necessário para atingir um objetivo.</span></div></div>`;
+}
+function atualizarSliderLabels(){
+  SLIDERS.forEach(([k,,,,,u]) => { const b = $("slv-"+k); if (!b) return; const v = num(S.sim[k]); b.textContent = (v>0?"+":"")+fDec.format(v)+" "+u; b.classList.toggle("chg", v!==0); });
+  SLIDERS_DIRETOS.forEach(([path,,,,,u]) => { const b = $("sld-"+path.replace(".","-")); if (b) b.textContent = fmtSl(num(getPath(S,path)), u); });
+}
+function renderBadge(){
+  const b = $("simBadge");
+  if (!simAtivo()){ b.classList.remove("on"); b.innerHTML = ""; return; }
+  const parts = SLIDERS.filter(([k]) => num(S.sim[k])).map(([k,l,,,,u]) => `${l}: ${(num(S.sim[k])>0?"+":"")+fDec.format(num(S.sim[k]))} ${u}`);
+  b.innerHTML = `<b>Simulação ativa</b><span>${parts.join(" · ")}</span><button class="link" id="badgeReset">Repor</button>`;
+  b.classList.add("on");
+}
+
+function renderResumo(){
+  if (!$("simCard")) $("t-resumo").innerHTML = renderSimulador() + '<div id="resumoOut"></div>';
+  const V = R.val, anoC = 3;
+  const okBal = R.check.every(c => Math.abs(c) < 0.5);
+  const caixaMin = Math.min(...R.caixa);
+  const B = R.base; // resultados sem ajustes do simulador
+  const dif = (a, b, f) => (!B || !simAtivo() || !isFinite(a) || !isFinite(b) || Math.abs(a-b) < 0.5) ? "" : `<div class="d ${a>b?"up":"dn"}">${a>b?"▲":"▼"} ${f(a-b)} vs. pressupostos</div>`;
+  const kpi = (l,v,s,d) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div>${s?`<div class="s">${s}</div>`:""}${d||""}</div>`;
+  $("resumoOut").innerHTML = `
+  <div class="kpis">
+    ${kpi("Vendas no ano 1 ("+R.anos[0]+")", eur(R.vendas[0])+" €", "Ano cruzeiro ("+R.anos[anoC]+"): "+eur(R.vendas[anoC])+" €", dif(R.vendas[0], B&&B.vendas[0], eur))}
+    ${kpi("Resultado líquido ano 1", eur(R.rl[0])+" €", "Ano cruzeiro: "+eur(R.rl[anoC])+" €", dif(R.rl[0], B&&B.rl[0], eur))}
+    ${kpi("VAL (valor residual)", eur(V.valVR)+" €", "Com perpetuidade: "+eur(V.valPerp)+" €", dif(V.valVR, B&&B.val.valVR, eur))}
+    ${kpi("TIR", isFinite(V.tirVR)? pct(V.tirVR) : "n.a.", isFinite(V.tirVR)? "WACC "+pct(V.wacc) : "Sem fluxos negativos: não há TIR")}
+    ${kpi("Ponto crítico ano 1", eur(R.rac.pontoCritico[0])+" €", isFinite(R.rac.pcQtd[0]) ? "≈ "+x2(R.rac.pcQtd[0])+" unidades/dias" : "")}
+    ${kpi("Caixa mínima no período", eur(caixaMin)+" €", R.cpNovo.some(v=>v>0) ? "<span class='badge warn'>Recorre a financiamento de curto prazo</span>" : "Sem necessidade de crédito de curto prazo")}
+  </div>
+  <div class="card">
+    <h2>Evolução</h2>
+    <p class="hint">Vendas, gastos operacionais e resultado líquido por ano; a linha mostra a caixa no fim do ano.</p>
+    ${grafico()}
+    <div class="legend"><span><i style="background:${P().vendas}"></i>Vendas</span><span><i style="background:${P().gastos}"></i>Gastos (FSE + pessoal)</span><span><i style="background:${P().rl}"></i>Resultado líquido</span><span><i style="background:${P().caixa};height:2px;vertical-align:3px"></i>Caixa</span></div>
+  </div>
+  <div class="card scroll">
+    <h2>Síntese</h2>
+    <p class="hint">Verificação do balanço: ${okBal ? "<span class='badge'>Ativo = Capital Próprio + Passivo em todos os anos</span>" : "<span class='badge bad'>Balanço não fecha — verifique os pressupostos</span>"}</p>
+    <table>${anosHead()}<tbody>
+      ${linha("Vendas e serviços prestados", R.vendas)}
+      ${linha("EBITDA", R.ebitda, "tot")}
+      ${linha("Resultado líquido", R.rl, "tot")}
+      ${linha("Caixa no fim do ano", R.caixa)}
+      ${linha("Capital próprio", R.cp)}
+      ${linha("Margem EBITDA", R.rac.margemEbitda, "sub", pct)}
+      ${linha("Autonomia financeira", R.rac.autonomia, "sub", pct)}
+    </tbody></table>
+  </div>`;
+}
+
+function grafico(){
+  const W=900,H=280,pl=60,pr=60,pt=14,pb=30;
+  const gastos = R.fse.map((f,t)=>f+R.pessoal[t]);
+  const vals = [...R.vendas, ...gastos, ...R.rl, 0];
+  let mx = Math.max(...vals, 1), mn = Math.min(...vals, 0);
+  const cmx = Math.max(...R.caixa, 1), cmn = Math.min(...R.caixa, 0);
+  const y = v => pt + (mx - v)/(mx - mn)*(H-pt-pb);
+  const yc = v => pt + (cmx - v)/(cmx - cmn)*(H-pt-pb);
+  const gw = (W-pl-pr)/N, bw = gw/5;
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico de vendas, gastos, resultado e caixa">`;
+  for (let i=0;i<=4;i++){ const v = mn + (mx-mn)*i/4, yy = y(v);
+    s += `<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" stroke="${P().grelha}"/><text x="${pl-8}" y="${yy+4}" font-size="11" text-anchor="end" fill="${P().texto}">${eur(v)}</text>`;
+    const cv = cmn + (cmx-cmn)*i/4; s += `<text x="${W-pr+8}" y="${yc(cv)+4}" font-size="11" fill="${P().caixa}">${eur(cv)}</text>`; }
+  s += `<line x1="${pl}" x2="${W-pr}" y1="${y(0)}" y2="${y(0)}" stroke="${P().eixo}"/>`;
+  const cores = [P().vendas, P().gastos, P().rl], series = [R.vendas, gastos, R.rl];
+  for (let t=0;t<N;t++){
+    const x0 = pl + gw*t + bw;
+    series.forEach((ser,k)=>{ const v = ser[t], ya = y(Math.max(v,0)), yb = y(Math.min(v,0));
+      s += `<rect x="${x0+k*bw}" y="${ya}" width="${bw-3}" height="${Math.max(0,yb-ya)}" fill="${cores[k]}" rx="2"><title>${eur(v)} €</title></rect>`; });
+    s += `<text x="${pl+gw*t+gw/2}" y="${H-10}" font-size="12" text-anchor="middle" fill="${P().texto}">${R.anos[t]}</text>`;
+  }
+  s += `<polyline fill="none" stroke="${P().caixa}" stroke-width="2.5" points="${R.caixa.map((c,t)=>`${pl+gw*t+gw/2},${yc(c)}`).join(" ")}"/>`;
+  R.caixa.forEach((c,t)=> s += `<circle cx="${pl+gw*t+gw/2}" cy="${yc(c)}" r="4" fill="${P().caixaPonto}" stroke="${P().caixa}" stroke-width="2"><title>Caixa: ${eur(c)} €</title></circle>`);
+  return s + "</svg>";
+}
+
+function renderDR(){
+  $("t-dr").innerHTML = `<div class="card scroll"><h2>Demonstração de Resultados previsional</h2>
+  <p class="hint">Valores em euros. Os juros são calculados sobre os saldos no início de cada ano.</p>
+  <table>${anosHead()}<tbody>
+    ${linha("Vendas e serviços prestados", R.vendas)}
+    ${linha("Fornecimentos e serviços externos", neg(R.fse))}
+    ${linha("Gastos com o pessoal", neg(R.pessoal))}
+    ${linha("&nbsp;&nbsp;Remunerações", neg(R.pessoalBase), "sub")}
+    ${linha("&nbsp;&nbsp;Encargos sociais (TSU) e seguro AT", neg(R.tsu.map((v,t)=>v+R.seguroAT[t])), "sub")}
+    ${linha("&nbsp;&nbsp;Outros gastos com pessoal (formação, etc.)", neg(R.outrosPessoal), "sub")}
+    ${linha("EBITDA", R.ebitda, "tot")}
+    ${linha("Depreciações e amortizações", neg(R.depr))}
+    ${linha("EBIT (resultado operacional)", R.ebit, "tot")}
+    ${linha("Juros e rendimentos obtidos", R.jurosObtidos)}
+    ${linha("Juros e gastos suportados", neg(R.jurosSuportados))}
+    ${linha("Resultado antes de impostos", R.ebt, "tot")}
+    ${linha("IRC", neg(R.irc))}
+    ${linha("Derrama municipal", neg(R.derrama))}
+    ${linha("Resultado líquido do período", R.rl, "tot")}
+    ${linha("Prejuízos fiscais por deduzir (fim do ano)", R.prejReporte, "sub")}
+  </tbody></table></div>`;
+}
+
+function renderBalanco(){
+  const ok = R.check.every(c => Math.abs(c) < 0.5);
+  $("t-balanco").innerHTML = `<div class="card scroll"><h2>Balanço previsional</h2>
+  <p class="hint">${ok ? "<span class='badge'>O balanço fecha em todos os anos</span>" : "<span class='badge bad'>Diferença no balanço</span>"}</p>
+  <table>${anosHead()}<tbody>
+    ${sec("Ativo")}
+    ${linha("Ativos fixos líquidos", R.afl)}
+    ${linha("Clientes", R.clientes)}
+    ${linha("Caixa e depósitos bancários", R.caixa)}
+    ${linha("Total do ativo", R.ativo, "tot")}
+    ${sec("Capital próprio")}
+    ${linha("Capital social e prestações suplementares", R.capitalAcum)}
+    ${linha("Reservas legais", R.reservas)}
+    ${linha("Resultados transitados", R.resTransitados)}
+    ${linha("Resultado líquido do período", R.rl)}
+    ${linha("Total do capital próprio", R.cp, "tot")}
+    ${sec("Passivo")}
+    ${linha("Financiamentos obtidos (médio/longo prazo)", R.empDivida)}
+    ${linha("Financiamentos de curto prazo", R.cpNovo)}
+    ${linha("Fornecedores", R.fornecedores)}
+    ${linha("Estado e outros entes públicos", R.estado)}
+    ${linha("Total do passivo", R.passivo, "tot")}
+    ${linha("Total capital próprio + passivo", R.cp.map((v,t)=>v+R.passivo[t]), "tot")}
+    ${linha("Verificação (ativo − CP − passivo)", R.check, "sub")}
+  </tbody></table></div>`;
+}
+
+function renderTesouraria(){
+  const op = R.rl.map((v,t)=> v + R.depr[t] - R.varFM[t]);
+  const fin = R.capitalEntradas.map((v,t)=> v + R.empDesemb[t] - R.empReemb[t] + R.cpNovo[t] - R.cpReemb[t] - R.dividendos[t]);
+  $("t-tesouraria").innerHTML = `<div class="card scroll"><h2>Mapa de tesouraria (método indireto)</h2>
+  <p class="hint">Se a caixa ficar abaixo do mínimo de segurança, o modelo contrata financiamento de curto prazo, reembolsado no ano seguinte.</p>
+  <table>${anosHead()}<tbody>
+    ${linha("Caixa no início do ano", R.caixaIni)}
+    ${sec("Atividades operacionais")}
+    ${linha("Resultado líquido", R.rl)}
+    ${linha("+ Depreciações e amortizações", R.depr)}
+    ${linha("− Variação do fundo de maneio", neg(R.varFM))}
+    ${linha("Fluxo operacional", op, "tot")}
+    ${sec("Atividades de investimento")}
+    ${linha("− Investimento em ativos fixos", neg(R.capex))}
+    ${sec("Atividades de financiamento")}
+    ${linha("+ Capital e prestações suplementares", R.capitalEntradas)}
+    ${linha("+ Empréstimos obtidos", R.empDesemb)}
+    ${linha("− Reembolso de empréstimos", neg(R.empReemb))}
+    ${linha("+ Financiamento de curto prazo", R.cpNovo)}
+    ${linha("− Reembolso do curto prazo do ano anterior", neg(R.cpReemb))}
+    ${linha("− Dividendos", neg(R.dividendos))}
+    ${linha("Fluxo de financiamento", fin, "tot")}
+    ${linha("Caixa no fim do ano", R.caixa, "tot")}
+    ${sec("Fundo de maneio")}
+    ${linha("Clientes", R.clientes, "sub")}
+    ${linha("Fornecedores", neg(R.fornecedores), "sub")}
+    ${linha("Estado (IVA, Segurança Social, IRC a pagar)", neg(R.estado), "sub")}
+    ${linha("Fundo de maneio", R.fmTotal)}
+  </tbody></table></div>`;
+}
+
+function renderAvaliacao(){
+  const V = R.val;
+  const pb = v => isFinite(v) ? x2(v)+" anos" : "não recupera no período";
+  $("t-avaliacao").innerHTML = `
+  <div class="kpis">
+    <div class="kpi"><div class="l">Custo do capital próprio</div><div class="v">${pct(V.ke)}</div><div class="s">Rf + β × (Rm − Rf) + prémio</div></div>
+    <div class="kpi"><div class="l">WACC</div><div class="v">${pct(V.wacc)}</div><div class="s">CP ${pct(V.wE)} · Dívida ${pct(V.wD)}</div></div>
+    <div class="kpi"><div class="l">VAL c/ valor residual</div><div class="v">${eur(V.valVR)} €</div><div class="s">TIR ${isFinite(V.tirVR)?pct(V.tirVR):"n.a."} · Payback ${pb(V.pbVR)}</div></div>
+    <div class="kpi"><div class="l">VAL c/ perpetuidade</div><div class="v">${eur(V.valPerp)} €</div><div class="s">g = ${pct(V.g)} · TIR ${isFinite(V.tirPerp)?pct(V.tirPerp):"n.a."}</div></div>
+  </div>
+  <div class="card scroll"><h2>Free cash flow to the firm (ótica do projeto)</h2>
+  <p class="hint">O ano 0 não é descontado. TIR "n.a." significa que não há fluxos negativos (sem investimento inicial), pelo que a TIR não existe; o payback é imediato.</p>
+  <table>${anosHead()}<tbody>
+    ${linha("EBIT", R.ebit)}
+    ${linha("− Imposto sobre o EBIT", neg(R.ebit.map(e=> e>0 ? e*(num(S.geral.irc)+num(S.geral.derrama))/100 : 0)))}
+    ${linha("+ Depreciações e amortizações", R.depr)}
+    ${linha("− Variação do fundo de maneio operacional", neg(R.varFMop))}
+    ${linha("− Investimento (CAPEX)", neg(R.capex))}
+    ${linha("Free cash flow", R.fcff, "tot")}
+    ${linha("Valor residual (ativos fixos + fundo de maneio no último ano)", arr(t=> t===N-1 ? V.vr : 0), "sub")}
+    ${linha("Perpetuidade", arr(t=> t===N-1 ? V.perp : 0), "sub")}
+    ${linha("Fator de atualização", V.fator, "sub", v=> fDec.format(v).length ? new Intl.NumberFormat("pt-PT",{minimumFractionDigits:3,maximumFractionDigits:3}).format(v) : "")}
+    ${linha("Fluxo descontado acumulado (c/ valor residual)", V.descVR)}
+    ${linha("Fluxo descontado acumulado (c/ perpetuidade)", V.descPerp)}
+  </tbody></table></div>`;
+}
+
+function renderRacios(){
+  const Q = R.rac;
+  $("t-racios").innerHTML = `<div class="card scroll"><h2>Ponto crítico</h2>
+  <p class="hint">Custos fixos = FSE marcados como fixos + pessoal + amortizações + juros. Custos variáveis = restantes FSE.</p>
+  <table>${anosHead()}<tbody>
+    ${linha("Vendas", R.vendas)}
+    ${linha("Custos fixos", Q.custosFixos)}
+    ${linha("Custos variáveis", Q.custosVar)}
+    ${linha("Ponto crítico de vendas (€)", Q.pontoCritico, "tot")}
+    ${linha("Ponto crítico em quantidade (ao preço médio)", Q.pcQtd, "", x2)}
+    ${linha("Margem de segurança", Q.margemSeg, "", pct)}
+  </tbody></table></div>
+  <div class="card scroll"><h2>Rácios</h2><table>${anosHead()}<tbody>
+    ${sec("Rendibilidade")}
+    ${linha("Margem EBITDA", Q.margemEbitda, "", pct)}
+    ${linha("Margem operacional", Q.margemOp, "", pct)}
+    ${linha("Margem líquida", Q.margemLiq, "", pct)}
+    ${linha("Rendibilidade do ativo (EBIT / ativo)", Q.roa, "", pct)}
+    ${linha("Rendibilidade do capital próprio (ROE)", Q.roe, "", pct)}
+    ${linha("Rotação do ativo", Q.rotacao, "", x2)}
+    ${sec("Liquidez e estrutura")}
+    ${linha("Liquidez geral", Q.liquidez, "", x2)}
+    ${linha("Autonomia financeira", Q.autonomia, "", pct)}
+    ${linha("Solvabilidade (CP / passivo)", Q.solvab, "", x2)}
+    ${linha("Endividamento", Q.endiv, "", pct)}
+    ${linha("Cobertura de juros (EBIT / juros)", Q.cobertura, "", x2)}
+  </tbody></table></div>`;
+}
+
+
+/* ---------- sensibilidade, objetivo e cenários ---------- */
+const ui = {sensMet:"valVR", gsMet:"rl", gsAno:0, gsAlvo:0, gsVar:"preco", cresc:2, nomeCen:""};
+const METRICAS = {
+  valVR:["VAL (valor residual)", R => R.val.valVR, true],
+  valPerp:["VAL (perpetuidade)", R => R.val.valPerp, true],
+  rl:["Resultado líquido do ano", (R,a) => R.rl[a], false],
+  rlAcum:["Resultado líquido acumulado", R => sum(R.rl), true],
+  ebitda:["EBITDA do ano", (R,a) => R.ebitda[a], false],
+  caixaMin:["Caixa mínima no período", R => Math.min(...R.caixa), true],
+  caixa:["Caixa no fim do ano", (R,a) => R.caixa[a], false],
+  margemSeg:["Margem de segurança do ano (%)", (R,a) => R.rac.margemSeg[a]*100, false]
+};
+const VARS = {vol:"Volume de vendas", preco:"Preço de venda", fse:"FSE", pessoal:"Remunerações"};
+function comSim(over){ const c = Object.assign({}, S, {sim:Object.assign({}, S.sim, over)}); return calcular(c); }
+function metrica(Rx, k, a){ const v = METRICAS[k][1](Rx, a); return isFinite(v) ? v : NaN; }
+
+function procurarObjetivo(){
+  const k = ui.gsMet, a = +ui.gsAno, alvo = +ui.gsAlvo, v = ui.gsVar;
+  const f = x => metrica(comSim({[v]:x}), k, a) - alvo;
+  // a métrica é monótona nestas variáveis; procura um intervalo com mudança de sinal
+  const pts = [-95,-75,-50,-25,0,25,50,100,200,400,800];
+  let lo=null, hi=null;
+  for (let i=0;i<pts.length-1;i++){ const a1=f(pts[i]), a2=f(pts[i+1]); if (isFinite(a1)&&isFinite(a2)&&a1*a2<=0){ lo=pts[i]; hi=pts[i+1]; break; } }
+  if (lo===null) return null;
+  let flo = f(lo);
+  for (let i=0;i<80;i++){ const mid=(lo+hi)/2, fm=f(mid); if (flo*fm<=0) hi=mid; else { lo=mid; flo=fm; } }
+  return (lo+hi)/2;
+}
+
+function tornado(){
+  const base = metrica(R, ui.sensMet, +ui.gsAno);
+  const testes = [["vol","Volume ±10%",10],["preco","Preço ±10%",10],["fse","FSE ±10%",10],["pessoal","Remunerações ±10%",10],["risco","Prémio de risco ±2 pp",2]];
+  const rows = testes.map(([k,l,d]) => {
+    const cur = num(S.sim[k]);
+    const lo = metrica(comSim({[k]:cur-d}), ui.sensMet, +ui.gsAno) - base, hi = metrica(comSim({[k]:cur+d}), ui.sensMet, +ui.gsAno) - base;
+    return {l, lo, hi, amp: Math.abs(hi-lo)};
+  }).sort((a,b)=>b.amp-a.amp);
+  const mx = Math.max(1, ...rows.map(r=>Math.max(Math.abs(r.lo),Math.abs(r.hi))));
+  const W=1200, rh=30, lw=200, cx = lw + (W-lw)/2, sc = (W-lw)/2 - 80;
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${rows.length*rh+30}" role="img" aria-label="Gráfico de tornado">`;
+  s += `<line x1="${cx}" x2="${cx}" y1="0" y2="${rows.length*rh}" stroke="${P().eixo}"/>`;
+  rows.forEach((r,i)=>{ const y=i*rh+6;
+    s += `<text x="${lw-10}" y="${y+15}" font-size="12.5" text-anchor="end" fill="${P().tinta}">${r.l}</text>`;
+    [[r.lo,"−",P().desce],[r.hi,"+",P().sobe]].forEach(([v,sg,c])=>{ if(!isFinite(v)) return; const w=Math.abs(v)/mx*sc, x = v<0 ? cx-w : cx;
+      s += `<rect x="${x}" y="${y}" width="${Math.max(1,w)}" height="20" fill="${c}" opacity="${sg==="+"?0.85:0.75}" rx="2"><title>${sg} : ${eur(v)}</title></rect>`;
+      s += `<text x="${v<0? x-6 : x+w+6}" y="${y+14}" font-size="11.5" text-anchor="${v<0?"end":"start"}" fill="${P().texto}">${v>0?"+":""}${eur(v)}</text>`; });
+  });
+  s += `<text x="${cx}" y="${rows.length*rh+20}" font-size="11.5" text-anchor="middle" fill="${P().texto}">Variação face ao valor atual (${eur(base)})</text>`;
+  return s + `</svg><div class="legend"><span><i style="background:${P().desce}"></i>Variável a descer</span><span><i style="background:${P().sobe}"></i>Variável a subir</span></div>`;
+}
+
+function renderAnalise(){
+  if (tabAtual !== "analise") { renderAnalise.sujo = true; return; }
+  renderAnalise.sujo = false;
+  const passos = [-20,-10,0,10,20], cv = num(S.sim.vol), cp = num(S.sim.preco);
+  const grid = passos.map(dp => passos.map(dv => metrica(comSim({vol:cv+dv, preco:cp+dp}), ui.sensMet, +ui.gsAno)));
+  const flat = grid.flat().filter(isFinite), mn = Math.min(...flat), mx = Math.max(...flat);
+  const cor = v => { if (!isFinite(v)) return P().vazio; const t = mx>mn ? (v-mn)/(mx-mn) : .5; return v < 0 ? P().heatNeg(t) : P().heatPos(t); };
+  const optsMet = Object.entries(METRICAS).map(([k,[l]])=>`<option value="${k}"${k===ui.sensMet?" selected":""}>${l}</option>`).join("");
+  const optsGs = Object.entries(METRICAS).map(([k,[l]])=>`<option value="${k}"${k===ui.gsMet?" selected":""}>${l}</option>`).join("");
+  const optsAno = R.anos.map((a,t)=>`<option value="${t}"${t===+ui.gsAno?" selected":""}>${a}</option>`).join("");
+  const optsVar = Object.entries(VARS).map(([k,l])=>`<option value="${k}"${k===ui.gsVar?" selected":""}>${l}</option>`).join("");
+  const precisaAno = !METRICAS[ui.sensMet][2] || !METRICAS[ui.gsMet][2];
+  const cen = S.cenarios.map((c,i)=>{ let Rc; try { Rc = calcular(normalizar(c.dados)); } catch(e){ return ""; }
+    return `<tr><td class="lbl">${esc(c.nome)}</td><td>${eur(Rc.vendas[0])}</td><td>${eur(Rc.rl[0])}</td><td>${eur(Rc.rl[Math.min(3,N-1)])}</td><td>${eur(Math.min(...Rc.caixa))}</td><td>${eur(Rc.val.valVR)}</td><td>${isFinite(Rc.val.tirVR)?pct(Rc.val.tirVR):"n.a."}</td>
+      <td style="white-space:nowrap"><button class="link" data-cen-load="${i}">Carregar</button><button class="link" data-cen-upd="${i}" title="Substituir pelo plano atual">Atualizar</button><button class="x" data-cen-del="${i}" title="Apagar">×</button></td></tr>`; }).join("");
+  $("t-analise").innerHTML = `
+  <div class="card"><h2>Procurar objetivo</h2>
+    <p class="hint">Calcula quanto uma variável tem de mudar para atingir um valor (ex.: que preço dá resultado líquido zero no primeiro ano?).</p>
+    <div class="flex">
+      <label class="f">Indicador<select data-ui="gsMet">${optsGs}</select></label>
+      <label class="f">Ano<select data-ui="gsAno">${optsAno}</select></label>
+      <label class="f">Valor-alvo<input type="number" step="any" data-ui="gsAlvo" value="${ui.gsAlvo}"></label>
+      <label class="f">Variável a ajustar<select data-ui="gsVar">${optsVar}</select></label>
+      <button class="primary" id="gsCalc">Calcular</button>
+    </div>
+    <div class="res" id="gsRes"></div></div>
+
+  <div class="card scroll"><h2>Sensibilidade: volume × preço</h2>
+    <p class="hint">Cada célula recalcula o plano completo. Clique numa célula para a aplicar no simulador. O centro (contorno escuro) é a situação atual.</p>
+    <div class="flex" style="margin-bottom:10px"><label class="f">Indicador<select data-ui="sensMet">${optsMet}</select></label>
+      ${precisaAno?`<label class="f">Ano<select data-ui="gsAno">${optsAno}</select></label>`:""}</div>
+    <table class="heat"><thead><tr><th>Preço ↓ / Volume →</th>${passos.map(d=>`<th>${d>0?"+":""}${d}%</th>`).join("")}</tr></thead><tbody>
+    ${grid.map((row,i)=>`<tr><th>${passos[i]>0?"+":""}${passos[i]}%</th>${row.map((v,j)=>`<td class="${i===2&&j===2?"base":""}" style="background:${cor(v)}" data-heat="${passos[j]},${passos[i]}" title="Volume ${passos[j]>0?"+":""}${passos[j]}%, preço ${passos[i]>0?"+":""}${passos[i]}%">${ui.sensMet==="margemSeg"? x2(v)+"%" : eur(v)}</td>`).join("")}</tr>`).join("")}
+    </tbody></table></div>
+
+  <div class="card"><h2>Que variável pesa mais?</h2>
+    <p class="hint">Impacto no indicador "${METRICAS[ui.sensMet][0]}"${METRICAS[ui.sensMet][2]?"":" ("+R.anos[+ui.gsAno]+")"} de uma variação de cada pressuposto, mantendo os restantes.</p>
+    ${tornado()}</div>
+
+  <div class="card scroll"><h2>Cenários</h2>
+    <p class="hint">Guarde versões do plano e compare-as lado a lado. Os cenários são incluídos no ficheiro JSON quando usa "Guardar".</p>
+    <div class="flex" style="margin-bottom:10px"><label class="f">Nome do cenário<input type="text" data-ui="nomeCen" value="${esc(ui.nomeCen)}" placeholder="ex.: Preço 700 €/dia"></label><button id="cenGuardar">Guardar plano atual como cenário</button></div>
+    ${S.cenarios.length ? `<table><thead><tr><th>Cenário</th><th>Vendas ${R.anos[0]}</th><th>RL ${R.anos[0]}</th><th>RL ${R.anos[Math.min(3,N-1)]}</th><th>Caixa mínima</th><th>VAL</th><th>TIR</th><th></th></tr></thead><tbody>
+      <tr class="sub"><td class="lbl"><b>Plano atual${simAtivo()?" (com simulação)":""}</b></td><td>${eur(R.vendas[0])}</td><td>${eur(R.rl[0])}</td><td>${eur(R.rl[Math.min(3,N-1)])}</td><td>${eur(Math.min(...R.caixa))}</td><td>${eur(R.val.valVR)}</td><td>${isFinite(R.val.tirVR)?pct(R.val.tirVR):"n.a."}</td><td></td></tr>
+      ${cen}</tbody></table>` : `<p class="note">Ainda não há cenários guardados.</p>`}</div>`;
+}
+
+/* ---------- pressupostos (entradas) ---------- */
+function inp(path, val, cls, type){
+  type = type || "number";
+  return `<input type="${type}" class="${cls||""}" data-path="${path}" value="${esc(val)}"${type==="number"?' step="any"':""}>`;
+}
+function campo(lbl, path, val, sufixo){
+  return `<label class="f">${lbl}${sufixo?` <span class="note">(${sufixo})</span>`:""}${inp(path, val)}</label>`;
+}
+function anosHeadIn(primeira, extra){ return `<thead><tr><th>${primeira}</th>${extra||""}${R.anos.map(a=>`<th>${a}</th>`).join("")}<th></th></tr></thead>`; }
+function linhaAnos(path, vals){ return vals.map((v,t)=>`<td>${inp(path+"."+t, v)}${t===0?`<button class="fill" data-fill="${path}" title="Preencher os anos seguintes a partir deste valor, com o crescimento indicado no topo">⇢</button>`:""}</td>`).join(""); }
+function selAno(path, val){ return `<select data-path="${path}" data-num="1">${R.anos.map((a,t)=>`<option value="${t}"${t===num(val)?" selected":""}>${a}</option>`).join("")}</select>`; }
+
+function renderPressupostos(){
+  const g = S.geral;
+  $("t-pressupostos").innerHTML = `
+  <div class="card"><h2>Identificação e calendário</h2><p class="hint">O ano 0 é o primeiro ano de atividade. Os campos amarelos são editáveis; tudo é recalculado automaticamente e guardado neste navegador. O botão ⇢ junto ao primeiro ano preenche os anos seguintes com o crescimento indicado.</p>
+    <div class="grid2">
+      <label class="f">Empresa${inp("meta.empresa", S.meta.empresa, "", "text")}</label>
+      <label class="f">Projeto${inp("meta.projeto", S.meta.projeto, "", "text")}</label>
+      ${campo("Ano de início (ano 0)","meta.anoInicio",S.meta.anoInicio)}
+      ${campo("Meses de atividade no ano 0","meta.mesesAno0",S.meta.mesesAno0,"1–12")}
+      <label class="f">Crescimento anual para o botão ⇢ <span class="note">(%)</span><input type="number" step="any" data-ui="cresc" value="${ui.cresc}"></label>
+    </div></div>
+
+  <div class="card scroll"><h2>Vendas e serviços prestados</h2><p class="hint">Quantidade × preço unitário, sem IVA. Para serviços, a quantidade pode ser dias, horas ou projetos.</p>
+    <table class="in">${anosHeadIn("Linha de receita",'<th></th>')}<tbody>
+    ${S.vendas.map((v,i)=>`
+      <tr><td rowspan="2">${inp(`vendas.${i}.nome`, v.nome, "name", "text")}</td><td class="note">Quantidade</td>${linhaAnos(`vendas.${i}.qtd`, v.qtd)}<td rowspan="2"><button class="x" data-del="vendas.${i}" title="Remover">×</button></td></tr>
+      <tr><td class="note">Preço (€)</td>${linhaAnos(`vendas.${i}.preco`, v.preco)}</tr>`).join("")}
+    </tbody></table>
+    <div class="row-actions"><button class="link" data-add="vendas">+ Linha de receita</button></div></div>
+
+  <div class="card scroll"><h2>Fornecimentos e serviços externos (FSE)</h2><p class="hint">Valores anuais sem IVA. Desmarque "Fixo" para custos que variam com as vendas (ex.: subcontratação, comissões).</p>
+    <table class="in">${anosHeadIn("Rubrica","<th>Fixo</th>")}<tbody>
+    ${S.fse.map((f,i)=>`<tr><td>${inp(`fse.${i}.nome`, f.nome, "name", "text")}</td><td style="text-align:center"><input type="checkbox" data-path="fse.${i}.fixo"${f.fixo?" checked":""}></td>${linhaAnos(`fse.${i}.valores`, f.valores)}<td><button class="x" data-del="fse.${i}" title="Remover">×</button></td></tr>`).join("")}
+    <tr class="tot"><td>Total FSE</td><td></td>${R.fse.map(v=>`<td>${eur(v)}</td>`).join("")}<td></td></tr>
+    </tbody></table>
+    <div class="row-actions"><button class="link" data-add="fse">+ Rubrica</button></div></div>
+
+  <div class="card scroll"><h2>Pessoal</h2><p class="hint">Número de pessoas por ano, remuneração bruta mensal e nº de meses pagos (14 inclui subsídios de férias e Natal). No ano 0 é proporcional aos meses de atividade.</p>
+    <table class="in"><thead><tr><th>Função</th><th>Bruto/mês</th><th>Meses</th>${R.anos.map(a=>`<th>${a}</th>`).join("")}<th></th></tr></thead><tbody>
+    ${S.pessoal.map((p,i)=>`<tr><td>${inp(`pessoal.${i}.nome`, p.nome, "name", "text")}</td><td>${inp(`pessoal.${i}.salario`, p.salario)}</td><td>${inp(`pessoal.${i}.meses`, p.meses, "small")}</td>${linhaAnos(`pessoal.${i}.n`, p.n)}<td><button class="x" data-del="pessoal.${i}" title="Remover">×</button></td></tr>`).join("")}
+    <tr><td colspan="3">Outros gastos com pessoal (formação, HST…) €/ano</td>${linhaAnos("outrosPessoal", S.outrosPessoal)}<td></td></tr>
+    <tr class="tot"><td colspan="3">Total gastos com pessoal</td>${R.pessoal.map(v=>`<td>${eur(v)}</td>`).join("")}<td></td></tr>
+    </tbody></table>
+    <div class="row-actions"><button class="link" data-add="pessoal">+ Função</button></div></div>
+
+  <div class="card"><h2>Fiscalidade, encargos e prazos</h2>
+    <div class="grid2">
+      ${campo("Taxa de IRC","geral.irc",g.irc,"%; PME: 15% até 50.000 € de matéria coletável")}
+      ${campo("Derrama municipal","geral.derrama",g.derrama,"%")}
+      ${campo("TSU entidade empregadora","geral.tsu",g.tsu,"%")}
+      ${campo("TSU trabalhador","geral.ssTrab",g.ssTrab,"%; só afeta a tesouraria")}
+      ${campo("Seguro de acidentes de trabalho","geral.seguroAT",g.seguroAT,"% das remunerações")}
+      ${campo("IVA nas vendas","geral.ivaVendas",g.ivaVendas,"%")}
+      ${campo("IVA nas compras","geral.ivaCompras",g.ivaCompras,"%")}
+      ${campo("Prazo médio de recebimento","geral.pmr",g.pmr,"dias")}
+      ${campo("Prazo médio de pagamento","geral.pmp",g.pmp,"dias")}
+      ${campo("Reserva legal","geral.reservaLegal",g.reservaLegal,"% do resultado")}
+      ${campo("Dividendos","geral.dividendos",g.dividendos,"% do resultado do ano anterior")}
+    </div><p class="note" style="margin-top:10px">Prejuízos fiscais: reporte sem limite temporal, dedução até 65% do lucro tributável.</p></div>
+
+  <div class="card scroll"><h2>Investimento em ativos fixos (CAPEX)</h2><p class="hint">Amortização em linha reta, ano completo a partir do ano de aquisição. Valores sem IVA.</p>
+    <table class="in"><thead><tr><th>Ativo</th><th>Ano</th><th>Valor (€)</th><th>Vida útil (anos)</th><th></th></tr></thead><tbody>
+    ${S.capex.length ? S.capex.map((c,i)=>`<tr><td>${inp(`capex.${i}.nome`, c.nome, "name", "text")}</td><td>${selAno(`capex.${i}.ano`, c.ano)}</td><td>${inp(`capex.${i}.valor`, c.valor)}</td><td>${inp(`capex.${i}.vida`, c.vida, "small")}</td><td><button class="x" data-del="capex.${i}" title="Remover">×</button></td></tr>`).join("") : `<tr><td colspan="5" class="note">Sem investimento em ativos fixos.</td></tr>`}
+    </tbody></table>
+    <div class="row-actions"><button class="link" data-add="capex">+ Investimento</button></div></div>
+
+  <div class="card scroll"><h2>Financiamento</h2><p class="hint">Capital social entra no ano 0. Empréstimos: desembolso no início do ano, juros sobre o capital em dívida, reembolso de capital constante após a carência.</p>
+    <div class="grid2" style="margin-bottom:12px">${campo("Capital social (ano 0)","capital.social",S.capital.social,"€")}</div>
+    <table class="in">${anosHeadIn("Prestações suplementares / aumentos de capital (€)")}<tbody><tr><td></td>${linhaAnos("capital.suplementares", S.capital.suplementares)}<td></td></tr></tbody></table>
+    <table class="in" style="margin-top:12px"><thead><tr><th>Empréstimo</th><th>Ano</th><th>Montante (€)</th><th>Taxa (%)</th><th>Prazo total (anos)</th><th>Carência (anos)</th><th></th></tr></thead><tbody>
+    ${S.emprestimos.length ? S.emprestimos.map((e,i)=>`<tr><td>${inp(`emprestimos.${i}.nome`, e.nome, "name", "text")}</td><td>${selAno(`emprestimos.${i}.ano`, e.ano)}</td><td>${inp(`emprestimos.${i}.valor`, e.valor)}</td><td>${inp(`emprestimos.${i}.taxa`, e.taxa, "small")}</td><td>${inp(`emprestimos.${i}.prazo`, e.prazo, "small")}</td><td>${inp(`emprestimos.${i}.carencia`, e.carencia, "small")}</td><td><button class="x" data-del="emprestimos.${i}" title="Remover">×</button></td></tr>`).join("") : `<tr><td colspan="7" class="note">Sem empréstimos.</td></tr>`}
+    </tbody></table>
+    <div class="row-actions"><button class="link" data-add="emprestimos">+ Empréstimo</button></div></div>
+
+  <div class="card"><h2>Tesouraria</h2>
+    <div class="grid2">
+      ${campo("Caixa mínima de segurança","tesouraria.minimo",S.tesouraria.minimo,"€")}
+      ${campo("Taxa do financiamento de curto prazo","tesouraria.taxaCP",S.tesouraria.taxaCP,"%")}
+      ${campo("Aplicar excedentes acima de","tesouraria.limiar",S.tesouraria.limiar,"€")}
+      ${campo("Taxa das aplicações","tesouraria.taxaAplic",S.tesouraria.taxaAplic,"%")}
+    </div></div>
+
+  <div class="card"><h2>Custo do capital</h2><p class="hint">CAPM: Rcp = Rf + β × (Rm − Rf) + prémio. Valores de referência (dez. 2026): OT a 10 anos ≈ 3,8%; prémio de risco de mercado maduro ≈ 4,2% (Damodaran).</p>
+    <div class="grid2">
+      ${campo("Taxa sem risco (Rf)","avaliacao.rf",S.avaliacao.rf,"%")}
+      ${campo("Beta","avaliacao.beta",S.avaliacao.beta)}
+      ${campo("Rendibilidade do mercado (Rm)","avaliacao.rm",S.avaliacao.rm,"%")}
+      ${campo("Prémio adicional (país, dimensão, startup)","avaliacao.premio",S.avaliacao.premio,"%")}
+      ${campo("Crescimento na perpetuidade (g)","avaliacao.g",S.avaliacao.g,"%")}
+    </div></div>`;
+}
+
+/* ---------- ciclo ---------- */
+function getPath(o, path){ return path.split(".").reduce((a,k)=>a[k], o); }
+function setPath(o, path, v){ const ks = path.split("."), last = ks.pop(); const p = ks.reduce((a,k)=>a[k], o); p[last] = v; }
+
+function recalcular(){
+  R = calcular(S);
+  R.base = simAtivo() ? calcular(Object.assign({}, S, {sim:{}})) : null;
+}
+function renderSaidas(){
+  renderResumo(); renderDR(); renderBalanco(); renderTesouraria(); renderAvaliacao(); renderRacios(); renderAnalise(); renderBadge();
+  $("hdrEmpresa").textContent = S.meta.empresa || "Plano Financeiro a 5 Anos";
+  $("hdrProjeto").textContent = S.meta.projeto || "Análise de viabilidade económica e financeira";
+  document.title = (S.meta.empresa ? S.meta.empresa + " — " : "") + "Plano Financeiro a 5 Anos";
+}
+function atualizarTotaisEntrada(){
+  // totais dentro das tabelas de entrada sem redesenhar os campos (mantém o foco)
+  const sec = $("t-pressupostos");
+  sec.querySelectorAll("table.in tr.tot").forEach(tr => {
+    const lbl = tr.firstElementChild.textContent;
+    const vals = lbl.startsWith("Total FSE") ? R.fse : lbl.startsWith("Total gastos") ? R.pessoal : null;
+    if (!vals) return;
+    const tds = [...tr.querySelectorAll("td")].slice(lbl.startsWith("Total FSE") ? 2 : 1, -1);
+    tds.forEach((td,t)=> td.textContent = eur(vals[t]));
+  });
+}
+function tudo(){ recalcular(); renderPressupostos(); if ($("simCard")) $("t-resumo").innerHTML = ""; renderSaidas(); atualizarHistBotoes(); }
+
+/* ---------- anular / refazer ---------- */
+const hist = {pilha:[], pos:-1, h:null};
+function snap(){ return JSON.stringify(S); }
+function registar(imediato){
+  const fazer = () => { const s = snap(); if (hist.pilha[hist.pos] === s) return;
+    hist.pilha = hist.pilha.slice(0, hist.pos+1); hist.pilha.push(s); if (hist.pilha.length > 150) hist.pilha.shift(); hist.pos = hist.pilha.length-1; atualizarHistBotoes(); };
+  clearTimeout(hist.h); if (imediato) fazer(); else hist.h = setTimeout(fazer, 500);
+}
+function irPara(d){
+  clearTimeout(hist.h);
+  const np = hist.pos + d; if (np < 0 || np >= hist.pilha.length) return;
+  hist.pos = np; S = normalizar(JSON.parse(hist.pilha[np])); guardarLocal(); tudo(); toast(d<0 ? "Anulado" : "Refeito");
+}
+function atualizarHistBotoes(){ const u=$("btnUndo"), r=$("btnRedo"); if (!u) return; u.disabled = hist.pos <= 0; r.disabled = hist.pos >= hist.pilha.length-1; }
+function mudou(imediato){ guardarLocal(); registar(imediato); }
+
+let timer;
+function onInput(e){
+  const el = e.target, path = el.dataset.path;
+  if (el.dataset.ui){ ui[el.dataset.ui] = el.value; return; }
+  if (!path) return;
+  let v;
+  if (el.type === "checkbox") v = el.checked;
+  else if (el.type === "number" || el.dataset.num) v = el.value === "" ? 0 : +el.value;
+  else v = el.value;
+  setPath(S, path, v);
+  mudou();
+  clearTimeout(timer);
+  timer = setTimeout(()=>{ recalcular(); if (path === "meta.anoInicio" || path === "meta.mesesAno0") renderPressupostos(); else atualizarTotaisEntrada(); renderSaidas(); }, 120);
+}
+
+function novaLinha(tipo){
+  const z = arr(0);
+  const m = {vendas:{nome:"Nova receita", qtd:z.slice(), preco:z.slice()}, fse:{nome:"Nova rubrica", fixo:true, valores:z.slice()},
+    pessoal:{nome:"Nova função", n:z.slice(), salario:0, meses:14}, capex:{nome:"Novo ativo", ano:0, valor:0, vida:3},
+    emprestimos:{nome:"Empréstimo bancário", ano:0, valor:0, taxa:5, prazo:5, carencia:1}};
+  S[tipo].push(m[tipo]); mudou(true); tudo();
+}
+
+function preencher(path){
+  const a = getPath(S, path), g = num(ui.cresc)/100;
+  for (let t=1;t<N;t++) a[t] = +(num(a[0])*Math.pow(1+g, t)).toFixed(2);
+  mudou(true); recalcular(); renderPressupostos(); renderSaidas(); toast("Anos seguintes preenchidos (+" + fDec.format(num(ui.cresc)) + "%/ano)");
+}
+
+function descarregar(nome, conteudo, tipo){
+  const blob = new Blob([conteudo], {type:tipo});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nome;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function nomeFicheiro(ext){ return ((S.meta.empresa||"plano").replace(/[^\p{L}\p{N} _-]/gu,"").trim().replace(/\s+/g,"_") || "plano") + "_plano_financeiro." + ext; }
+
+function exportarCSV(){
+  const linhas = [];
+  const q = s => `"${String(s).replace(/"/g,'""')}"`;
+  const n2 = v => isFinite(v) ? (Math.round(v*100)/100).toString().replace(".",",") : "";
+  document.querySelectorAll("main section.tab:not(#t-pressupostos):not(#t-analise) table").forEach(tb => {
+    const titulo = tb.closest(".card")?.querySelector("h2")?.textContent || "";
+    linhas.push(q(titulo));
+    linhas.push([q("")].concat(R.anos.map(a=>q(a))).join(";"));
+    tb.querySelectorAll("tbody tr").forEach(tr => {
+      const tds = [...tr.children];
+      if (tr.classList.contains("sec")) { linhas.push(q(tds[0].textContent)); return; }
+      linhas.push(tds.map((td,i)=> i===0 ? q(td.textContent.trim()) : q(td.textContent)).join(";"));
+    });
+    linhas.push("");
+  });
+  descarregar(nomeFicheiro("csv"), "﻿" + linhas.join("\r\n"), "text/csv;charset=utf-8");
+}
+
+let mostrar;
+function init(){
+  $("tabs").innerHTML = TABS.map(([k,l])=>`<button data-tab="${k}">${l}</button>`).join("");
+  mostrar = k => { tabAtual = k;
+    document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on", b.dataset.tab===k));
+    document.querySelectorAll("section.tab").forEach(s=>s.classList.toggle("on", s.id==="t-"+k));
+    if (k === "resumo") { $("t-resumo").innerHTML = ""; renderResumo(); }
+    if (k === "analise") renderAnalise();
+    if (k === "pressupostos" && mostrar.pressSujo) { renderPressupostos(); mostrar.pressSujo = false; }
+    try { history.replaceState(null, "", "#"+k); } catch(e){} };
+  $("tabs").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b){ mostrar(b.dataset.tab); window.scrollTo(0,0);} });
+
+  // pressupostos
+  const sec = $("t-pressupostos");
+  sec.addEventListener("input", onInput);
+  sec.addEventListener("change", e => { if (e.target.type==="checkbox" || e.target.tagName==="SELECT") onInput(e); });
+  sec.addEventListener("click", e => {
+    const add = e.target.closest("[data-add]"), del = e.target.closest("[data-del]"), fill = e.target.closest("[data-fill]");
+    if (add) novaLinha(add.dataset.add);
+    if (fill) preencher(fill.dataset.fill);
+    if (del){ const [tipo, i] = del.dataset.del.split("."); S[tipo].splice(+i,1); mudou(true); tudo(); }
+  });
+
+  // simulador (sliders em tempo real)
+  const res = $("t-resumo");
+  let raf = 0;
+  res.addEventListener("input", e => {
+    const el = e.target;
+    if (el.dataset.sim) S.sim[el.dataset.sim] = +el.value;
+    else if (el.dataset.direto) setPath(S, el.dataset.direto, +el.value);
+    else return;
+    atualizarSliderLabels();
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(()=>{ recalcular(); renderSaidas(); });
+  });
+  res.addEventListener("change", e => { if (e.target.dataset.sim || e.target.dataset.direto){ mudou(true); if (e.target.dataset.direto) mostrar.pressSujo = true; } });
+  res.addEventListener("click", e => {
+    if (e.target.id === "simReset"){ S.sim = {vol:0, preco:0, fse:0, pessoal:0, risco:0}; mudou(true); tudo(); toast("Ajustes repostos"); }
+    if (e.target.id === "simAplicar"){
+      if (!simAtivo()) { toast("Não há ajustes para aplicar"); return; }
+      if (!confirm("Gravar os ajustes do simulador nos pressupostos (quantidades, preços, FSE, salários e prémio de risco)?")) return;
+      const k = x => 1 + num(S.sim[x])/100;
+      S.vendas.forEach(v => { v.qtd = v.qtd.map(q => +(q*k("vol")).toFixed(2)); v.preco = v.preco.map(p => +(p*k("preco")).toFixed(2)); });
+      S.fse.forEach(f => f.valores = f.valores.map(x => +(x*k("fse")).toFixed(2)));
+      S.pessoal.forEach(p => p.salario = +(p.salario*k("pessoal")).toFixed(2));
+      S.avaliacao.premio = num(S.avaliacao.premio) + num(S.sim.risco);
+      S.sim = {vol:0, preco:0, fse:0, pessoal:0, risco:0};
+      mudou(true); tudo(); toast("Ajustes gravados nos pressupostos");
+    }
+  });
+  $("simBadge").addEventListener("click", e => { if (e.target.id === "badgeReset"){ S.sim = {vol:0, preco:0, fse:0, pessoal:0, risco:0}; mudou(true); tudo(); } });
+
+  // análise
+  const an = $("t-analise");
+  an.addEventListener("change", e => { const k = e.target.dataset.ui; if (!k) return; ui[k] = e.target.value; if (e.target.tagName === "SELECT") renderAnalise(); });
+  an.addEventListener("input", e => { const k = e.target.dataset.ui; if (k) ui[k] = e.target.value; });
+  an.addEventListener("click", e => {
+    const t = e.target, heat = t.closest("[data-heat]");
+    if (heat){ const [dv, dp] = heat.dataset.heat.split(",").map(Number);
+      S.sim.vol = num(S.sim.vol) + dv; S.sim.preco = num(S.sim.preco) + dp; mudou(true); recalcular(); renderSaidas();
+      toast(`Simulação: volume ${S.sim.vol>0?"+":""}${S.sim.vol}%, preço ${S.sim.preco>0?"+":""}${S.sim.preco}%`); return; }
+    if (t.id === "gsCalc"){
+      const x = procurarObjetivo(), box = $("gsRes"), nomeV = VARS[ui.gsVar], met = METRICAS[ui.gsMet][0] + (METRICAS[ui.gsMet][2] ? "" : " de " + R.anos[+ui.gsAno]);
+      box.className = "res on";
+      if (x === null){ box.classList.add("bad"); box.innerHTML = `Não foi possível atingir ${eur(+ui.gsAlvo)} em "${met}" ajustando ${nomeV.toLowerCase()} entre −95% e +800%.`; return; }
+      const atual = num(S.sim[ui.gsVar]), delta = x - atual;
+      let extra = "";
+      if (ui.gsVar === "preco" && S.vendas.length){ const p0 = num(S.vendas[0].preco[+ui.gsAno]); if (p0) extra = ` (${esc(S.vendas[0].nome)}: ${eur(p0*(1+x/100))} € em ${R.anos[+ui.gsAno]})`; }
+      if (ui.gsVar === "vol" && S.vendas.length){ const q0 = num(S.vendas[0].qtd[+ui.gsAno]); if (q0) extra = ` (${esc(S.vendas[0].nome)}: ${x2(q0*(1+x/100))} em ${R.anos[+ui.gsAno]})`; }
+      box.innerHTML = `Para "${met}" = <b>${eur(+ui.gsAlvo)}</b>, ${nomeV.toLowerCase()} tem de variar <b>${delta>=0?"+":""}${fDec.format(delta)}%</b> face à situação atual${extra}. <button class="link" id="gsAplicar" data-x="${x}">Aplicar no simulador</button>`;
+      return; }
+    if (t.id === "gsAplicar"){ S.sim[ui.gsVar] = +(+t.dataset.x).toFixed(2); mudou(true); recalcular(); renderSaidas(); mostrar("resumo"); toast("Aplicado no simulador"); return; }
+    if (t.id === "cenGuardar"){
+      const nome = (ui.nomeCen || "").trim() || ("Cenário " + (S.cenarios.length+1));
+      const dados = JSON.parse(JSON.stringify(Object.assign({}, S, {cenarios:undefined})));
+      S.cenarios.push({nome, dados}); ui.nomeCen = ""; mudou(true); renderAnalise(); toast("Cenário guardado"); return; }
+    if (t.dataset.cenLoad){ const c = S.cenarios[+t.dataset.cenLoad];
+      if (!confirm(`Carregar o cenário "${c.nome}"? Os pressupostos atuais serão substituídos (pode anular com ↶).`)) return;
+      const cen = S.cenarios; S = normalizar(Object.assign({}, c.dados, {cenarios:cen})); mudou(true); tudo(); toast("Cenário carregado"); return; }
+    if (t.dataset.cenUpd){ const c = S.cenarios[+t.dataset.cenUpd]; c.dados = JSON.parse(JSON.stringify(Object.assign({}, S, {cenarios:undefined}))); mudou(true); renderAnalise(); toast(`"${c.nome}" atualizado`); return; }
+    if (t.dataset.cenDel){ const i = +t.dataset.cenDel; if (!confirm(`Apagar o cenário "${S.cenarios[i].nome}"?`)) return; S.cenarios.splice(i,1); mudou(true); renderAnalise(); return; }
+  });
+
+  // botões gerais
+  $("btnTema").onclick = () => { aplicarTema(tema === "mindful" ? "classico" : "mindful", true); toast("Estilo " + PALETAS[tema].nome); };
+  $("btnUndo").onclick = () => irPara(-1);
+  $("btnRedo").onclick = () => irPara(1);
+  document.addEventListener("keydown", e => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    const k = e.key.toLowerCase();
+    if (k === "z" && !e.shiftKey){ e.preventDefault(); irPara(-1); }
+    else if (k === "y" || (k === "z" && e.shiftKey)){ e.preventDefault(); irPara(1); }
+  });
+  $("btnExemplo").onclick = () => { if (confirm("Substituir os dados atuais pelo exemplo Mindful Agile? (pode anular com ↶)")){ S = normalizar(exemplo()); mudou(true); tudo(); toast("Exemplo carregado"); } };
+  $("btnLimpar").onclick = () => { if (confirm("Começar um plano novo? (pode anular com ↶)")){ S = normalizar(branco()); mudou(true); tudo(); mostrar("pressupostos"); toast("Plano em branco"); } };
+  $("btnGuardar").onclick = () => { descarregar(nomeFicheiro("json"), JSON.stringify(S, null, 2), "application/json"); toast("Ficheiro descarregado"); };
+  $("btnAbrir").onclick = () => $("fileIn").click();
+  $("fileIn").onchange = e => { const f = e.target.files[0]; if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => { try { S = normalizar(JSON.parse(rd.result)); mudou(true); tudo(); toast("Plano aberto"); } catch(err){ alert("Não foi possível ler o ficheiro: " + err.message); } };
+    rd.readAsText(f); e.target.value = ""; };
+  $("btnCSV").onclick = exportarCSV;
+  $("btnImprimir").onclick = () => { const ant = tabAtual; renderAnalise.forcar = true; tabAtual = "analise"; renderAnalise(); tabAtual = ant; window.print(); };
+
+  let temaGuardado = null; try { temaGuardado = localStorage.getItem(TEMA_KEY); } catch(e){}
+  aplicarTema(temaGuardado || "mindful", false);
+  S = normalizar(lerLocal() || exemplo());
+  registar(true);
+  tudo();
+  const h = (location.hash||"").slice(1);
+  mostrar(TABS.some(t=>t[0]===h) ? h : "resumo");
+}
+
+if (typeof document !== "undefined") init();
+if (typeof module !== "undefined") module.exports = {calcular, exemplo, branco, normalizar};
