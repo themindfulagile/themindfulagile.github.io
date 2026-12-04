@@ -135,6 +135,12 @@ table.heat td.base{font-weight:700;outline:2px solid var(--navy);outline-offset:
 button.fill{border:none;background:none;color:var(--muted);padding:0 4px;font-size:13px}
 button.fill:hover{color:var(--teal);background:none}
 
+/* ---------- Monte Carlo ---------- */
+.prog{height:8px;border-radius:999px;background:var(--cyan-soft);overflow:hidden;margin:10px 0 8px}
+.prog div{height:100%;width:0;background:var(--swirl,var(--teal));background-color:var(--teal);transition:width .15s}
+table.mcvars input[type=number]{width:90px}
+.kpi .v.up{color:var(--lime-ink)} .kpi .v.dn{color:var(--neg)}
+
 /* ---------- rodapé e avisos ---------- */
 footer{max-width:1280px;margin:0 auto;padding:4px 20px 30px;color:var(--muted);font-size:12px;display:flex;gap:10px;align-items:center}
 footer img{width:22px;height:22px;opacity:.85}
