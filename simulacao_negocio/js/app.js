@@ -31,7 +31,8 @@ function exemplo(){
     emprestimos:[],
     tesouraria:{minimo:13606, taxaCP:6, limiar:50000, taxaAplic:2},
     avaliacao:{rf:3.8, beta:1, rm:8, premio:0, g:1},
-    sim:{vol:0, preco:0, fse:0, pessoal:0, risco:0}
+    sim:{vol:0, preco:0, fse:0, pessoal:0, risco:0},
+    mc:{n:2000, semente:2027, vol:{min:-30,moda:0,max:15}, preco:{min:-10,moda:0,max:10}, fse:{min:-10,moda:0,max:20}, pessoal:{min:0,moda:0,max:10}, anual:{vol:8, preco:3, fse:5}, metrica:"valVR", ano:0, leque:"rl"}
   };
   const variante = (qtd, preco) => { const c = JSON.parse(JSON.stringify(base)); c.vendas[0].qtd = qtd; c.vendas[0].preco = preco; return c; };
   base.cenarios = [
@@ -56,6 +57,7 @@ function branco(){
     tesouraria:{minimo:5000, taxaCP:6, limiar:50000, taxaAplic:2},
     avaliacao:{rf:3.8, beta:1, rm:8, premio:0, g:1},
     sim:{vol:0, preco:0, fse:0, pessoal:0, risco:0},
+    mc:{n:2000, semente:2027, vol:{min:-30,moda:0,max:15}, preco:{min:-10,moda:0,max:10}, fse:{min:-10,moda:0,max:20}, pessoal:{min:0,moda:0,max:10}, anual:{vol:8, preco:3, fse:5}, metrica:"valVR", ano:0, leque:"rl"},
     cenarios:[]
   };
 }
@@ -73,7 +75,10 @@ function calcular(S){
   const taxRate = irc + derr;
   // simulador: ajustes percentuais aplicados por cima dos pressupostos
   const sim = S.sim || {};
-  const kVol = 1 + num(sim.vol)/100, kPreco = 1 + num(sim.preco)/100, kFse = 1 + num(sim.fse)/100, kSal = 1 + num(sim.pessoal)/100;
+  const kVol0 = 1 + num(sim.vol)/100, kPreco0 = 1 + num(sim.preco)/100, kFse0 = 1 + num(sim.fse)/100, kSal = 1 + num(sim.pessoal)/100;
+  // variações por ano (usadas pela simulação de Monte Carlo); ausentes = 0
+  const porAno = (a, t) => a ? 1 + num(a[t])/100 : 1;
+  let kVol = kVol0, kPreco = kPreco0, kFse = kFse0;
   const R = {anos:[], meses:[], qtdTotal:arr(0)};
   const keys = ["vendas","fse","fseFixos","pessoalBase","tsu","seguroAT","outrosPessoal","pessoal","ebitda","depr","ebit",
     "jurosObtidos","jurosEmp","jurosCP","jurosSuportados","ebt","irc","derrama","imposto","rl",
@@ -113,6 +118,7 @@ function calcular(S){
   let caixaAnt = 0, cpAnt = 0, fmAnt = 0, fmOpAnt = 0, prej = 0, rlAnt = 0, capAcum = 0, reservas = 0, transit = 0;
   for (let t=0;t<N;t++){
     const m = R.meses[t];
+    kVol = Math.max(0, kVol0*porAno(sim.anoVol, t)); kPreco = Math.max(0, kPreco0*porAno(sim.anoPreco, t)); kFse = Math.max(0, kFse0*porAno(sim.anoFse, t));
     // rendimentos e gastos
     R.vendas[t] = sum(S.vendas.map(v => num(v.qtd[t])*kVol*num(v.preco[t])*kPreco));
     R.qtdTotal[t] = sum(S.vendas.map(v => num(v.qtd[t])*kVol));
@@ -257,7 +263,7 @@ function calcular(S){
    INTERFACE
    ==================================================================== */
 let S, R, tabAtual = "resumo";
-const TABS = [["resumo","Resumo"],["pressupostos","Pressupostos"],["dr","Demonstração de Resultados"],["balanco","Balanço"],["tesouraria","Tesouraria"],["avaliacao","Avaliação"],["racios","Rácios e Ponto Crítico"],["analise","Sensibilidade e Cenários"]];
+const TABS = [["resumo","Resumo"],["pressupostos","Pressupostos"],["dr","Demonstração de Resultados"],["balanco","Balanço"],["tesouraria","Tesouraria"],["avaliacao","Avaliação"],["racios","Rácios e Ponto Crítico"],["analise","Sensibilidade e Cenários"],["montecarlo","Monte Carlo"]];
 const $ = id => document.getElementById(id);
 
 /* ---------- estilos visuais ---------- */
@@ -265,9 +271,11 @@ const TEMA_KEY = "planoFinanceiro5anos.tema";
 const PALETAS = {
   mindful:{nome:"Mindful Agile", vendas:"#0086a7", gastos:"#b8d4dc", rl:"#6cc417", caixa:"#0b2530", caixaPonto:"#fff",
     grelha:"#e3ecef", eixo:"#8fa9b2", texto:"#5b707a", tinta:"#0f2730", desce:"#12b5cf", sobe:"#0b2530", vazio:"#eef3f5",
+    neg:"#c2473a", banda1:"rgba(18,181,207,.18)", banda2:"rgba(0,134,167,.32)", mediana:"#0b2530", acum:"#6cc417",
     heatNeg: t => `hsl(6 65% ${93 - 18*(1-t)}%)`, heatPos: t => `hsl(${190 - 100*t} ${55 + 15*t}% ${92 - 22*t}%)`},
   classico:{nome:"Clássico", vendas:"#1f6f5c", gastos:"#c9c3b0", rl:"#d08a3c", caixa:"#28323a", caixaPonto:"#28323a",
     grelha:"#ebe9e2", eixo:"#9a978c", texto:"#66706c", tinta:"#1d2321", desce:"#b3412e", sobe:"#1f6f5c", vazio:"#f1f0ec",
+    neg:"#b3412e", banda1:"rgba(31,111,92,.14)", banda2:"rgba(31,111,92,.30)", mediana:"#1d2321", acum:"#d08a3c",
     heatNeg: t => `hsl(8 60% ${92 - 20*(1-t)}%)`, heatPos: t => `hsl(160 40% ${93 - 30*t}%)`}
 };
 let tema = "mindful";
@@ -304,6 +312,10 @@ function normalizar(s){
   o.capex = (o.capex||[]).map(c => ({nome:c.nome||"", ano:num(c.ano), valor:num(c.valor), vida:num(c.vida)}));
   o.emprestimos = (o.emprestimos||[]).map(e => ({nome:e.nome||"", ano:num(e.ano), valor:num(e.valor), taxa:num(e.taxa), prazo:num(e.prazo)||1, carencia:num(e.carencia)}));
   o.sim = Object.assign({vol:0, preco:0, fse:0, pessoal:0, risco:0}, (s||{}).sim || {});
+  const mcB = b.mc, mcS = (s||{}).mc || {};
+  o.mc = Object.assign({}, mcB, mcS);
+  ["vol","preco","fse","pessoal"].forEach(k => o.mc[k] = Object.assign({}, mcB[k], mcS[k] || {}));
+  o.mc.anual = Object.assign({}, mcB.anual, mcS.anual || {});
   o.cenarios = ((s||{}).cenarios || []).filter(c => c && c.dados).map(c => ({nome:String(c.nome||"Cenário"), dados:c.dados}));
   return o;
 }
@@ -655,6 +667,175 @@ function renderAnalise(){
       ${cen}</tbody></table>` : `<p class="note">Ainda não há cenários guardados.</p>`}</div>`;
 }
 
+
+/* ---------- simulação de Monte Carlo ---------- */
+// gerador pseudo-aleatório com semente (resultados reproduzíveis)
+function rng(seed){ let a = (seed >>> 0) || 1; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function triangular(u, a, c, b){ if (b <= a) return c; c = Math.min(b, Math.max(a, c)); const f = (c-a)/(b-a); return u < f ? a + Math.sqrt(u*(b-a)*(c-a)) : b - Math.sqrt((1-u)*(b-a)*(b-c)); }
+function normal(r){ let u = 0, v = 0; while (u === 0) u = r(); while (v === 0) v = r(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+function percentil(ord, p){ if (!ord.length) return NaN; const i = (ord.length-1)*p, lo = Math.floor(i), hi = Math.ceil(i); return ord[lo] + (ord[hi]-ord[lo])*(i-lo); }
+const MC_VARS = [["vol","Volume de vendas"],["preco","Preço de venda"],["fse","Fornecimentos e serviços externos"],["pessoal","Remunerações"]];
+const MC_METRICAS = {
+  valVR:["VAL (valor residual)", o => o.valVR, false],
+  valPerp:["VAL (perpetuidade)", o => o.valPerp, false],
+  rlAcum:["Resultado líquido acumulado", o => o.rlAcum, false],
+  caixaMin:["Caixa mínima no período", o => o.caixaMin, false],
+  rl:["Resultado líquido do ano", (o,a) => o.rl[a], true],
+  vendas:["Vendas do ano", (o,a) => o.vendas[a], true],
+  caixa:["Caixa no fim do ano", (o,a) => o.caixa[a], true]
+};
+const mcEstado = {res:null, aCorrer:false, cancelar:false, snap:null};
+
+function mcCorrer(){
+  if (mcEstado.aCorrer) return;
+  const C = S.mc, n = Math.max(100, Math.min(20000, Math.round(num(C.n)) || 2000));
+  const r = rng(Math.round(num(C.semente)) || 1);
+  const base = JSON.parse(JSON.stringify(S)); base.cenarios = [];
+  const amostras = [];
+  mcEstado.aCorrer = true; mcEstado.cancelar = false; mcEstado.snap = snap();
+  const t0 = performance.now();
+  const lote = () => {
+    const fim = Math.min(n, amostras.length + 400);
+    for (let i = amostras.length; i < fim; i++){
+      const d = {};
+      MC_VARS.forEach(([k]) => { const v = C[k]; d[k] = triangular(r(), num(v.min), num(v.moda), num(v.max)); });
+      const anual = k => arr(() => Math.max(-90, normal(r)*num(C.anual[k])));
+      base.sim = {vol: num(S.sim.vol)+d.vol, preco: num(S.sim.preco)+d.preco, fse: num(S.sim.fse)+d.fse, pessoal: num(S.sim.pessoal)+d.pessoal, risco: num(S.sim.risco),
+        anoVol: num(C.anual.vol) ? anual("vol") : null, anoPreco: num(C.anual.preco) ? anual("preco") : null, anoFse: num(C.anual.fse) ? anual("fse") : null};
+      const Rx = calcular(base);
+      amostras.push({d, valVR:Rx.val.valVR, valPerp:Rx.val.valPerp, rlAcum:sum(Rx.rl), caixaMin:Math.min(...Rx.caixa),
+        rl:Rx.rl.slice(), vendas:Rx.vendas.slice(), caixa:Rx.caixa.slice(), credito:Rx.cpNovo.some(v=>v>0.5)});
+    }
+    const barra = $("mcBarra"); if (barra){ barra.style.width = (100*amostras.length/n).toFixed(1)+"%"; $("mcProg").textContent = `${amostras.length.toLocaleString("pt-PT")} de ${n.toLocaleString("pt-PT")} simulações`; }
+    if (amostras.length < n && !mcEstado.cancelar) { setTimeout(lote, 0); return; }
+    mcEstado.aCorrer = false;
+    mcEstado.res = {amostras, n:amostras.length, ms: performance.now()-t0, anos:R.anos.slice()};
+    renderMonteCarlo();
+    toast(`${amostras.length.toLocaleString("pt-PT")} simulações concluídas`);
+  };
+  renderMonteCarlo();
+  setTimeout(lote, 20);
+}
+
+function mcHistograma(vals, titulo){
+  const ord = Float64Array.from(vals.filter(isFinite)).sort();
+  if (!ord.length) return `<p class="note">Sem valores válidos para este indicador.</p>`;
+  const mn = ord[0], mx = ord[ord.length-1], nb = 40;
+  const w = (mx - mn) / nb || 1, cont = new Array(nb).fill(0);
+  ord.forEach(v => cont[Math.min(nb-1, Math.floor((v-mn)/w))]++);
+  const cmax = Math.max(...cont), W=1100, H=300, pl=50, pr=50, pt=24, pb=36, iw=W-pl-pr, ih=H-pt-pb;
+  const x = v => pl + (v-mn)/(mx-mn || 1)*iw, y = c => pt + ih - c/cmax*ih;
+  const media = ord.reduce((s,v)=>s+v,0)/ord.length, p5 = percentil(ord,.05), p50 = percentil(ord,.5), p95 = percentil(ord,.95);
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Histograma: ${esc(titulo)}">`;
+  for (let i=0;i<=4;i++){ const yy = pt + ih*i/4; s += `<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" stroke="${P().grelha}"/><text x="${W-pr+8}" y="${yy+4}" font-size="11" fill="${P().texto}">${100-25*i}%</text>`; }
+  cont.forEach((c,i) => { const a = mn + i*w, bx = x(a), bw = Math.max(1, iw/nb - 2), neg = a + w/2 < 0;
+    s += `<rect x="${bx+1}" y="${y(c)}" width="${bw}" height="${pt+ih-y(c)}" fill="${neg ? P().neg : P().vendas}" opacity="${neg?.75:.85}" rx="1.5"><title>${eur(a)} a ${eur(a+w)} €: ${c} simulações (${pct(c/ord.length)})</title></rect>`; });
+  // curva acumulada
+  const pts = []; for (let i=0;i<=60;i++){ const v = mn + (mx-mn)*i/60; let k = 0, lo2 = 0, hi2 = ord.length; while (lo2 < hi2){ const mid = (lo2+hi2)>>1; if (ord[mid] <= v) lo2 = mid+1; else hi2 = mid; } k = lo2; pts.push(`${x(v)},${pt + ih - k/ord.length*ih}`); }
+  s += `<polyline fill="none" stroke="${P().acum}" stroke-width="2.5" points="${pts.join(" ")}"/>`;
+  if (mn < 0 && mx > 0) s += `<line x1="${x(0)}" x2="${x(0)}" y1="${pt-6}" y2="${pt+ih}" stroke="${P().neg}" stroke-width="1.5" stroke-dasharray="4 3"/><text x="${x(0)+4}" y="${pt-10}" font-size="11" fill="${P().neg}">0</text>`;
+  [[p5,"P5"],[p50,"Mediana"],[p95,"P95"]].forEach(([v,l]) => { s += `<line x1="${x(v)}" x2="${x(v)}" y1="${pt}" y2="${pt+ih}" stroke="${P().mediana}" stroke-width="1" stroke-dasharray="${l==="Mediana"?"":"2 3"}"/><text x="${x(v)}" y="${pt+ih+14}" font-size="11" text-anchor="middle" fill="${P().tinta}">${l}</text>`; });
+  for (let i=0;i<=5;i++){ const v = mn + (mx-mn)*i/5; s += `<text x="${x(v)}" y="${H-6}" font-size="11" text-anchor="middle" fill="${P().texto}">${eur(v)}</text>`; }
+  s += `</svg><div class="legend"><span><i style="background:${P().vendas}"></i>Frequência</span><span><i style="background:${P().neg}"></i>Valores negativos</span><span><i style="background:${P().acum};height:3px;vertical-align:3px"></i>Probabilidade acumulada (eixo à direita)</span><span>Média: <b>${eur(media)} €</b></span><span>P5: ${eur(p5)} € · P95: ${eur(p95)} €</span></div>`;
+  return s;
+}
+
+function mcLeque(key){
+  const A = mcEstado.res.amostras, anos = mcEstado.res.anos;
+  const q = anos.map((_,t) => { const ord = Float64Array.from(A.map(o => o[key][t])).sort(); return [.05,.25,.5,.75,.95].map(p => percentil(ord,p)); });
+  const det = key === "rl" ? R.rl : key === "caixa" ? R.caixa : R.vendas;
+  const todos = q.flat().concat(det, [0]), mx = Math.max(...todos), mn = Math.min(...todos);
+  const W=1100, H=300, pl=70, pr=30, pt=16, pb=30, iw=W-pl-pr, ih=H-pt-pb;
+  const x = t => pl + iw*t/(anos.length-1), y = v => pt + (mx-v)/(mx-mn || 1)*ih;
+  const area = (i,j) => q.map((v,t)=>`${x(t)},${y(v[j])}`).join(" ") + " " + q.map((v,t)=>[t,v]).reverse().map(([t,v])=>`${x(t)},${y(v[i])}`).join(" ");
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico de leque">`;
+  for (let i=0;i<=4;i++){ const v = mn + (mx-mn)*i/4; s += `<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="${P().grelha}"/><text x="${pl-8}" y="${y(v)+4}" font-size="11" text-anchor="end" fill="${P().texto}">${eur(v)}</text>`; }
+  if (mn < 0) s += `<line x1="${pl}" x2="${W-pr}" y1="${y(0)}" y2="${y(0)}" stroke="${P().neg}" stroke-dasharray="4 3"/>`;
+  s += `<polygon points="${area(0,4)}" fill="${P().banda1}"/><polygon points="${area(1,3)}" fill="${P().banda2}"/>`;
+  s += `<polyline fill="none" stroke="${P().mediana}" stroke-width="2.5" points="${q.map((v,t)=>`${x(t)},${y(v[2])}`).join(" ")}"/>`;
+  s += `<polyline fill="none" stroke="${P().acum}" stroke-width="2" stroke-dasharray="6 4" points="${det.map((v,t)=>`${x(t)},${y(v)}`).join(" ")}"/>`;
+  anos.forEach((a,t) => { s += `<circle cx="${x(t)}" cy="${y(q[t][2])}" r="3.5" fill="${P().mediana}"><title>${a}: mediana ${eur(q[t][2])} € · P5 ${eur(q[t][0])} € · P95 ${eur(q[t][4])} €</title></circle><text x="${x(t)}" y="${H-8}" font-size="12" text-anchor="middle" fill="${P().texto}">${a}</text>`; });
+  s += `</svg><div class="legend"><span><i style="background:${P().banda1}"></i>P5–P95 (90% das simulações)</span><span><i style="background:${P().banda2}"></i>P25–P75 (50%)</span><span><i style="background:${P().mediana};height:3px;vertical-align:3px"></i>Mediana</span><span><i style="background:${P().acum};height:3px;vertical-align:3px"></i>Plano determinístico</span></div>`;
+  const linhas = [["P5",0],["P25",1],["Mediana",2],["P75",3],["P95",4]].map(([l,i]) => linha(l, q.map(v=>v[i]), i===2?"tot":""));
+  return {svg:s, tabela:`<table>${anosHead()}<tbody>${linhas.join("")}${linha("Plano determinístico", det, "sub")}</tbody></table>`};
+}
+
+function mcCorrelacoes(chave, ano){
+  const A = mcEstado.res.amostras, f = MC_METRICAS[chave][1];
+  const ys = A.map(o => f(o, ano)), ok = ys.map(isFinite);
+  const corr = (xs) => { const xv = [], yv = []; xs.forEach((v,i)=>{ if (ok[i]){ xv.push(v); yv.push(ys[i]); } });
+    const n = xv.length; if (n < 3) return NaN; const mx = sum(xv)/n, my = sum(yv)/n; let sxy=0, sxx=0, syy=0;
+    for (let i=0;i<n;i++){ const a = xv[i]-mx, b = yv[i]-my; sxy += a*b; sxx += a*a; syy += b*b; } return sxx && syy ? sxy/Math.sqrt(sxx*syy) : NaN; };
+  const rows = MC_VARS.map(([k,l]) => ({l, c: corr(A.map(o => o.d[k]))})).filter(r => isFinite(r.c)).sort((a,b)=>Math.abs(b.c)-Math.abs(a.c));
+  const W=1100, rh=30, lw=260, cx = lw + (W-lw)/2, sc = (W-lw)/2 - 60;
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${rows.length*rh+28}" role="img" aria-label="Correlação das incertezas com o indicador">`;
+  s += `<line x1="${cx}" x2="${cx}" y1="0" y2="${rows.length*rh}" stroke="${P().eixo}"/>`;
+  rows.forEach((r,i) => { const yy = i*rh+5, w = Math.abs(r.c)*sc, xx = r.c < 0 ? cx-w : cx;
+    s += `<text x="${lw-10}" y="${yy+15}" font-size="12.5" text-anchor="end" fill="${P().tinta}">${r.l}</text><rect x="${xx}" y="${yy}" width="${Math.max(1,w)}" height="20" rx="2" fill="${r.c<0?P().desce:P().sobe}"/>`;
+    s += `<text x="${r.c<0? xx-6 : xx+w+6}" y="${yy+14}" font-size="11.5" text-anchor="${r.c<0?"end":"start"}" fill="${P().texto}">${fDec.format(r.c)}</text>`; });
+  s += `<text x="${cx}" y="${rows.length*rh+20}" font-size="11.5" text-anchor="middle" fill="${P().texto}">Correlação com "${MC_METRICAS[chave][0]}" (−1 a +1)</text></svg>`;
+  return s;
+}
+
+function renderMonteCarlo(){
+  if (tabAtual !== "montecarlo") return;
+  const C = S.mc, res = mcEstado.res, aCorrer = mcEstado.aCorrer;
+  const desatual = res && mcEstado.snap !== snap();
+  const linhaVar = ([k,l]) => `<tr><td class="lbl">${l}</td>
+    <td>${`<input type="number" step="any" data-mc="${k}.min" value="${num(C[k].min)}">`}</td><td><input type="number" step="any" data-mc="${k}.moda" value="${num(C[k].moda)}"></td><td><input type="number" step="any" data-mc="${k}.max" value="${num(C[k].max)}"></td>
+    <td>${k==="pessoal" ? '<span class="note">—</span>' : `<input type="number" step="any" min="0" data-mc="anual.${k}" value="${num(C.anual[k])}">`}</td></tr>`;
+  const optsMet = Object.entries(MC_METRICAS).map(([k,[l]])=>`<option value="${k}"${k===C.metrica?" selected":""}>${l}</option>`).join("");
+  const optsAno = R.anos.map((a,t)=>`<option value="${t}"${t===+C.ano?" selected":""}>${a}</option>`).join("");
+  let out = "";
+  if (aCorrer) out = `<div class="card"><h2>A simular…</h2><div class="prog"><div id="mcBarra"></div></div><p class="note" id="mcProg">A preparar</p><button id="mcCancelar">Cancelar</button></div>`;
+  else if (!res) out = `<div class="card"><p class="note" style="margin:0">Defina as incertezas acima e carregue em <b>Correr simulação</b>.</p></div>`;
+  else {
+    const A = res.amostras, n = A.length, ano = +C.ano, metD = MC_METRICAS[C.metrica];
+    const prob = f => A.filter(f).length / n;
+    const ordVal = Float64Array.from(A.map(o=>o.valVR).filter(isFinite)).sort();
+    const vals = A.map(o => metD[1](o, ano));
+    const kpi = (l,v,s,cls) => `<div class="kpi"><div class="l">${l}</div><div class="v ${cls||""}">${v}</div>${s?`<div class="s">${s}</div>`:""}</div>`;
+    const pVal = prob(o => o.valVR > 0), pRl1 = prob(o => o.rl[0] < 0), pCred = prob(o => o.credito), pAcum = prob(o => o.rlAcum < 0);
+    const leque = mcLeque(C.leque);
+    out = `
+    ${desatual ? `<div class="res on bad" style="margin:0 0 14px">Os pressupostos mudaram desde a última simulação. <button class="link" id="mcCorrer2">Correr novamente</button></div>` : ""}
+    <div class="kpis">
+      ${kpi("Probabilidade de VAL positivo", pct(pVal), "VAL com valor residual", pVal >= .8 ? "up" : pVal < .5 ? "dn" : "")}
+      ${kpi("VAL esperado (média)", eur(sum(Array.from(ordVal))/ordVal.length)+" €", `P5 ${eur(percentil(ordVal,.05))} € · P95 ${eur(percentil(ordVal,.95))} €`)}
+      ${kpi("Prejuízo no 1.º ano ("+R.anos[0]+")", pct(pRl1), "Probabilidade de resultado líquido negativo", pRl1 > .5 ? "dn" : "")}
+      ${kpi("Precisa de crédito de curto prazo", pct(pCred), "Caixa abaixo do mínimo de segurança em algum ano", pCred > .25 ? "dn" : "")}
+      ${kpi("Prejuízo acumulado no período", pct(pAcum), "Soma dos resultados líquidos < 0", pAcum > .1 ? "dn" : "")}
+    </div>
+    <div class="card"><h2>Distribuição: ${metD[0]}${metD[2] ? " ("+R.anos[ano]+")" : ""}</h2>
+      <p class="hint">${n.toLocaleString("pt-PT")} simulações em ${fDec.format(res.ms/1000)} s. Passe o rato pelas barras para ver cada intervalo.</p>
+      <div class="flex" style="margin-bottom:10px"><label class="f">Indicador<select data-mcui="metrica">${optsMet}</select></label>
+        ${metD[2] ? `<label class="f">Ano<select data-mcui="ano">${optsAno}</select></label>` : ""}</div>
+      ${mcHistograma(vals, metD[0])}</div>
+    <div class="card scroll"><h2>Intervalos ao longo do tempo</h2>
+      <p class="hint">Faixas de resultados possíveis em cada ano, comparadas com o plano determinístico (sem incerteza).</p>
+      <div class="flex" style="margin-bottom:10px"><label class="f">Indicador<select data-mcui="leque">
+        <option value="rl"${C.leque==="rl"?" selected":""}>Resultado líquido</option><option value="caixa"${C.leque==="caixa"?" selected":""}>Caixa no fim do ano</option><option value="vendas"${C.leque==="vendas"?" selected":""}>Vendas</option></select></label></div>
+      ${leque.svg}${leque.tabela}</div>
+    <div class="card"><h2>Que incerteza mais pesa no resultado?</h2>
+      <p class="hint">Correlação entre o valor sorteado de cada variável e o indicador escolhido acima. Quanto maior a barra, mais essa incerteza explica a variação.</p>
+      ${mcCorrelacoes(C.metrica, ano)}
+      <div class="row-actions"><button id="mcCSV">Descarregar as simulações (CSV)</button></div></div>`;
+  }
+  $("t-montecarlo").innerHTML = `
+  <div class="card"><h2>Simulação de Monte Carlo</h2>
+    <p class="hint">O plano é recalculado milhares de vezes. Em cada simulação, cada variável é sorteada numa distribuição triangular (mínimo, mais provável, máximo), em % face aos pressupostos e ao simulador. A volatilidade anual acrescenta uma variação aleatória diferente em cada ano.</p>
+    <div class="scroll"><table class="in mcvars"><thead><tr><th>Variável</th><th>Mínimo (%)</th><th>Mais provável (%)</th><th>Máximo (%)</th><th>Volatilidade anual (σ, %)</th></tr></thead>
+      <tbody>${MC_VARS.map(linhaVar).join("")}</tbody></table></div>
+    <div class="flex" style="margin-top:12px">
+      <label class="f">Nº de simulações<select data-mcui="n">${[500,1000,2000,5000,10000].map(v=>`<option value="${v}"${v===+C.n?" selected":""}>${v.toLocaleString("pt-PT")}</option>`).join("")}</select></label>
+      <label class="f">Semente aleatória<input type="number" step="1" data-mc="semente" value="${num(C.semente)}"></label>
+      <button class="primary" id="mcCorrer"${aCorrer?" disabled":""}>Correr simulação</button>
+      <button id="mcNovaSemente" title="Nova semente aleatória e correr">Nova semente</button>
+    </div>
+    <p class="note" style="margin-top:8px">A mesma semente dá sempre os mesmos resultados, para poder comparar alterações aos pressupostos.</p></div>
+  ${out}`;
+}
+
 /* ---------- pressupostos (entradas) ---------- */
 function inp(path, val, cls, type){
   type = type || "number";
@@ -759,6 +940,7 @@ function recalcular(){
 }
 function renderSaidas(){
   renderResumo(); renderDR(); renderBalanco(); renderTesouraria(); renderAvaliacao(); renderRacios(); renderAnalise(); renderBadge();
+  if (tabAtual === "montecarlo" && !mcEstado.aCorrer && mcEstado.res && !document.activeElement?.dataset?.mc) renderMonteCarlo();
   $("hdrEmpresa").textContent = S.meta.empresa || "Plano Financeiro a 5 Anos";
   $("hdrProjeto").textContent = S.meta.projeto || "Análise de viabilidade económica e financeira";
   document.title = (S.meta.empresa ? S.meta.empresa + " — " : "") + "Plano Financeiro a 5 Anos";
@@ -854,6 +1036,7 @@ function init(){
     document.querySelectorAll("section.tab").forEach(s=>s.classList.toggle("on", s.id==="t-"+k));
     if (k === "resumo") { $("t-resumo").innerHTML = ""; renderResumo(); }
     if (k === "analise") renderAnalise();
+    if (k === "montecarlo") { renderMonteCarlo(); if (!mcEstado.res && !mcEstado.aCorrer) mcCorrer(); }
     if (k === "pressupostos" && mostrar.pressSujo) { renderPressupostos(); mostrar.pressSujo = false; }
     try { history.replaceState(null, "", "#"+k); } catch(e){} };
   $("tabs").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b){ mostrar(b.dataset.tab); window.scrollTo(0,0);} });
@@ -927,6 +1110,24 @@ function init(){
       const cen = S.cenarios; S = normalizar(Object.assign({}, c.dados, {cenarios:cen})); mudou(true); tudo(); toast("Cenário carregado"); return; }
     if (t.dataset.cenUpd){ const c = S.cenarios[+t.dataset.cenUpd]; c.dados = JSON.parse(JSON.stringify(Object.assign({}, S, {cenarios:undefined}))); mudou(true); renderAnalise(); toast(`"${c.nome}" atualizado`); return; }
     if (t.dataset.cenDel){ const i = +t.dataset.cenDel; if (!confirm(`Apagar o cenário "${S.cenarios[i].nome}"?`)) return; S.cenarios.splice(i,1); mudou(true); renderAnalise(); return; }
+  });
+
+  // Monte Carlo
+  const mcSec = $("t-montecarlo");
+  mcSec.addEventListener("input", e => { const p = e.target.dataset.mc; if (!p) return; setPath(S.mc, p, e.target.value === "" ? 0 : +e.target.value); mudou(); });
+  mcSec.addEventListener("change", e => { const k = e.target.dataset.mcui; if (!k) return; S.mc[k] = k === "ano" || k === "n" ? +e.target.value : e.target.value; mudou(true); if (k !== "n") renderMonteCarlo(); });
+  mcSec.addEventListener("click", e => {
+    const id = e.target.id;
+    if (id === "mcCorrer" || id === "mcCorrer2") mcCorrer();
+    if (id === "mcNovaSemente"){ S.mc.semente = Math.floor(Math.random()*1e6); mudou(true); mcCorrer(); }
+    if (id === "mcCancelar") mcEstado.cancelar = true;
+    if (id === "mcCSV"){
+      const A = mcEstado.res.amostras, anos = mcEstado.res.anos;
+      const cab = ["simulacao", ...MC_VARS.map(([k])=>"var_"+k+"_pct"), "VAL_residual", "VAL_perpetuidade", "RL_acumulado", "caixa_minima", "credito_cp", ...anos.map(a=>"RL_"+a), ...anos.map(a=>"caixa_"+a)];
+      const n2 = v => isFinite(v) ? (Math.round(v*100)/100).toString().replace(".",",") : "";
+      const linhas = A.map((o,i) => [i+1, ...MC_VARS.map(([k])=>n2(o.d[k])), n2(o.valVR), n2(o.valPerp), n2(o.rlAcum), n2(o.caixaMin), o.credito?1:0, ...o.rl.map(n2), ...o.caixa.map(n2)].join(";"));
+      descarregar(nomeFicheiro("csv").replace("_plano_financeiro","_montecarlo"), "﻿" + [cab.join(";"), ...linhas].join("\r\n"), "text/csv;charset=utf-8");
+    }
   });
 
   // botões gerais
