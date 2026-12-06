@@ -329,6 +329,435 @@ function linha(lbl, vals, cls, fmt){
 function sec(lbl){ return `<tr class="sec"><td colspan="${N+1}">${lbl}</td></tr>`; }
 const neg = a => a.map(v=>-v);
 
+/* ---------- ajuda contextual por separador ---------- */
+const AJUDA_KEY = "planoFinanceiro5anos.ajuda";
+const ajudaAberta = {};            // estado aberto/fechado de cada painel nesta sessão
+let ajudaVisivel = true;           // botão "Ajuda" no cabeçalho
+const anoPos = a => a.findIndex(v => v > 0);
+const AJUDA = {
+  resumo:{
+    titulo:"Como usar o resumo",
+    oque:"A visão geral do plano: os indicadores principais, a evolução de vendas, gastos, resultado e caixa, e o simulador para testar alterações em tempo real.",
+    ler:["<b>Vendas</b> e <b>resultado líquido</b> no ano 1 mostram o arranque; o <b>ano cruzeiro</b> (4.º ano) mostra a atividade estabilizada.",
+      "<b>VAL</b> (valor atual líquido) diz quanto o projeto cria de valor hoje, depois de descontar o risco. Positivo é bom.",
+      "<b>Ponto crítico</b> é o volume de vendas a partir do qual a empresa deixa de ter prejuízo.",
+      "No gráfico, as barras são valores anuais e a linha escura é a caixa acumulada no fim de cada ano.",
+      "Os <b>sliders</b> do simulador alteram tudo por cima dos pressupostos, sem os apagar. Use \"Repor ajustes\" para voltar ao plano."],
+    alerta:["Vendas do ano 1 abaixo do ponto crítico (prejuízo no arranque).","Caixa mínima a recorrer a crédito de curto prazo.","VAL negativo ou muito dependente da perpetuidade."],
+    dica:"Mova o slider do volume para −20% e veja se o plano aguenta um arranque mais lento do que o previsto.",
+    leitura: R => { const v = R.vendas[0], pc = R.rac.pontoCritico[0];
+      if (!v) return "ainda não há vendas previstas. Comece pelo separador Pressupostos.";
+      const d = (v - pc)/pc; return `no ano 1 as vendas (${eur(v)} €) estão ${isFinite(d) ? pct(Math.abs(d)) + (d >= 0 ? " acima" : " abaixo") : "—"} do ponto crítico (${eur(pc)} €), e a caixa nunca desce abaixo de ${eur(Math.min(...R.caixa))} €.`; }
+  },
+  pressupostos:{
+    titulo:"Como preencher os pressupostos",
+    oque:"Os dados de entrada do plano. Tudo o resto é calculado a partir daqui. Os campos amarelos/azuis são editáveis e o plano recalcula a cada alteração.",
+    ler:["<b>Vendas</b>: quantidade × preço por ano, sem IVA. Num serviço, a quantidade pode ser dias, horas ou projetos.",
+      "<b>FSE</b> (fornecimentos e serviços externos): contabilidade, rendas, software, publicidade, deslocações… Marque \"Fixo\" se o custo não varia com as vendas.",
+      "<b>Pessoal</b>: nº de pessoas por ano, salário bruto mensal e meses pagos (14 inclui subsídios). A TSU e o seguro são acrescentados automaticamente.",
+      "<b>CAPEX</b>: equipamentos e outros ativos que duram vários anos; são amortizados ao longo da vida útil.",
+      "<b>Financiamento</b>: capital dos sócios e empréstimos. <b>Tesouraria</b>: caixa mínima e taxas. <b>Custo do capital</b>: taxa usada para descontar os fluxos na avaliação.",
+      "O botão <b>⇢</b> ao lado do primeiro ano copia esse valor para os anos seguintes, com o crescimento indicado no topo."],
+    alerta:["Preços ou quantidades otimistas sem justificação (compare com o mercado).","Esquecer custos recorrentes como contabilidade, seguros ou software.","Remuneração do empreendedor a zero: o plano parece rentável mas não é realista."],
+    dica:"Use valores prudentes e justifique cada número no plano de negócio. É mais fácil explicar uma surpresa positiva do que uma negativa.",
+    leitura: (R,S) => `tem ${S.vendas.length} linha(s) de receita, ${S.fse.length} rubrica(s) de FSE e ${sum(S.pessoal.map(p=>num(p.n[0])))} pessoa(s) no ano 1. Os gastos operacionais do ano 1 somam ${eur(R.fse[0] + R.pessoal[0])} €.`
+  },
+  dr:{
+    titulo:"Como ler a Demonstração de Resultados",
+    oque:"Mostra, ano a ano, se a empresa ganha ou perde dinheiro: rendimentos menos gastos, até ao resultado líquido depois de impostos.",
+    ler:["<b>EBITDA</b>: o resultado da atividade antes de amortizações, juros e impostos. Mede se o negócio em si é rentável.",
+      "<b>EBIT</b> (resultado operacional): o EBITDA depois das amortizações dos investimentos.",
+      "<b>Resultado antes de impostos</b>: depois dos juros obtidos e pagos.",
+      "<b>IRC e derrama</b> incidem sobre o lucro; prejuízos de anos anteriores reduzem o imposto (até 65% do lucro de cada ano).",
+      "<b>Resultado líquido</b>: o que sobra para os sócios. É lucro contabilístico, não dinheiro em caixa (ver Tesouraria)."],
+    alerta:["EBITDA negativo depois do 2.º ano: o modelo de negócio não cobre os custos.","Gastos com pessoal a crescer mais depressa do que as vendas.","Resultado dependente de juros obtidos em vez da atividade."],
+    dica:"Compare a margem EBITDA (Rácios) com empresas do mesmo setor para ver se os números são credíveis.",
+    leitura: R => { const i = anoPos(R.rl); const m = R.rac.margemEbitda[Math.min(3,N-1)];
+      return (i === 0 ? "o resultado líquido é positivo desde o primeiro ano" : i > 0 ? `o resultado líquido passa a positivo em ${R.anos[i]}` : "o resultado líquido é negativo em todo o período") + `; a margem EBITDA no ano cruzeiro é ${pct(m)}.`; }
+  },
+  balanco:{
+    titulo:"Como ler o Balanço",
+    oque:"Uma fotografia da empresa no fim de cada ano: o que tem (ativo) e como foi financiado (capital próprio dos sócios e passivo perante terceiros).",
+    ler:["<b>Ativo</b>: ativos fixos líquidos (investimento menos amortizações), clientes por receber e caixa.",
+      "<b>Capital próprio</b>: capital dos sócios mais os resultados acumulados. Cresce com lucros e diminui com prejuízos e dividendos.",
+      "<b>Passivo</b>: empréstimos, fornecedores por pagar e Estado (IVA, Segurança Social e IRC a pagar).",
+      "Ativo = Capital próprio + Passivo, sempre. A linha \"Verificação\" deve ser zero."],
+    alerta:["Capital próprio negativo (a lei obriga a medidas quando metade do capital social é perdida).","Passivo muito superior ao capital próprio: dependência de credores.","Clientes a crescer mais depressa do que as vendas (atrasos nos recebimentos)."],
+    dica:"A autonomia financeira (capital próprio ÷ ativo) é um dos rácios que bancos e programas de apoio mais olham.",
+    leitura: R => { const a = R.rac.autonomia[0]; return `a autonomia financeira no fim do ano 1 é ${pct(a)}${isFinite(a) ? (a >= 0.3 ? ", um nível geralmente considerado sólido" : ", abaixo dos ~30% que costumam ser vistos como confortáveis") : ""}.`; }
+  },
+  tesouraria:{
+    titulo:"Como ler o mapa de tesouraria",
+    oque:"Explica como a caixa evolui: lucro não é igual a dinheiro. Aqui vê-se de onde vem e para onde vai o dinheiro em cada ano.",
+    ler:["<b>Fluxo operacional</b>: resultado líquido + amortizações (não saem da caixa) − aumento do fundo de maneio.",
+      "<b>Fundo de maneio</b>: dinheiro preso no ciclo do negócio. Clientes que pagam tarde aumentam-no; fornecedores e Estado pagos depois reduzem-no.",
+      "<b>Investimento</b>: compras de ativos fixos. <b>Financiamento</b>: entradas de capital, empréstimos, reembolsos e dividendos.",
+      "Se a caixa ficar abaixo do mínimo de segurança, o modelo contrata crédito de curto prazo e reembolsa-o no ano seguinte."],
+    alerta:["Crédito de curto prazo em vários anos seguidos: falta capital ou financiamento estável.","Lucro positivo com caixa a descer (fundo de maneio a absorver dinheiro).","Caixa mínima demasiado baixa para os custos mensais."],
+    dica:"O modelo é anual: dentro do ano, a caixa pode descer mais do que aqui aparece. Guarde uma margem de 3 meses de custos.",
+    leitura: R => { const anos = R.anos.filter((_,t) => R.cpNovo[t] > 0.5); const mn = Math.min(...R.caixa), t = R.caixa.indexOf(mn);
+      return `a caixa mais baixa é ${eur(mn)} € (${R.anos[t]})` + (anos.length ? ` e há recurso a crédito de curto prazo em ${anos.join(", ")}.` : " e não é preciso crédito de curto prazo."); }
+  },
+  avaliacao:{
+    titulo:"Como ler a avaliação do projeto",
+    oque:"Responde à pergunta: o projeto compensa o risco e o dinheiro investido? Usa os fluxos de caixa livres descontados a uma taxa que reflete o risco.",
+    ler:["<b>Free cash flow</b>: o dinheiro gerado pela atividade depois de impostos, investimento e fundo de maneio, antes do financiamento.",
+      "<b>WACC</b> (custo médio do capital): a rendibilidade mínima exigida. Combina o custo do capital próprio (CAPM) e o da dívida.",
+      "<b>VAL</b>: soma dos fluxos descontados. VAL > 0 significa que o projeto rende mais do que o exigido.",
+      "<b>TIR</b>: a taxa a que o VAL seria zero. Deve ser superior ao WACC. Sem investimento inicial (fluxos sempre positivos), a TIR não existe.",
+      "<b>Payback</b>: em quantos anos se recupera o investimento, já com desconto.",
+      "<b>Valor residual</b> vs. <b>perpetuidade</b>: duas formas de valorizar o que existe depois do último ano. O valor residual é mais prudente."],
+    alerta:["VAL positivo só com perpetuidade (o valor vem todo de depois do 5.º ano).","Taxa de desconto demasiado baixa para o risco de uma empresa nova.","Payback superior ao período do plano."],
+    dica:"Para uma empresa nova, muitos analistas acrescentam um prémio de risco de 3 a 5 pontos à taxa. Teste-o com o slider \"Prémio de risco\" no Resumo.",
+    leitura: R => { const V = R.val; return `com um WACC de ${pct(V.wacc)}, o VAL é ${eur(V.valVR)} € pelo valor residual` + (V.valVR > 0 ? ", ou seja, o projeto cria valor acima da rendibilidade exigida." : ", o que indica que o projeto não compensa o risco assumido."); }
+  },
+  racios:{
+    titulo:"Como ler os rácios e o ponto crítico",
+    oque:"Indicadores que resumem a saúde do plano e permitem comparar com outras empresas e com os critérios de bancos e programas de apoio.",
+    ler:["<b>Ponto crítico</b>: vendas necessárias para cobrir todos os custos fixos. <b>Margem de segurança</b>: quanto as vendas podem cair antes de haver prejuízo.",
+      "<b>Margens</b> (EBITDA, operacional, líquida): que parte de cada euro vendido fica como resultado.",
+      "<b>ROE</b>: rendibilidade do capital dos sócios. <b>ROA</b>: rendibilidade de todos os ativos.",
+      "<b>Liquidez geral</b>: capacidade de pagar as dívidas de curto prazo (acima de 1 é confortável).",
+      "<b>Autonomia</b>, <b>solvabilidade</b> e <b>endividamento</b>: quanto do negócio é financiado pelos sócios e quanto por terceiros."],
+    alerta:["Margem de segurança abaixo de 10–15%: pequenas quebras levam a prejuízo.","Liquidez geral inferior a 1.","Endividamento elevado nos primeiros anos."],
+    dica:"Num negócio de serviços com custos quase todos fixos, o ponto crítico é muito sensível ao volume. Veja o separador Sensibilidade.",
+    leitura: R => { const m = R.rac.margemSeg[0]; return isFinite(m) ? `a margem de segurança no ano 1 é ${pct(m)}: ${m < 0 ? "as vendas previstas não chegam ao ponto crítico" : m < 0.15 ? "uma quebra pequena de vendas leva a prejuízo" : "há alguma folga antes de haver prejuízo"}.` : "ainda não há vendas para calcular a margem de segurança."; }
+  },
+  analise:{
+    titulo:"Como usar a sensibilidade e os cenários",
+    oque:"Ferramentas para perceber de que dependem os resultados e para comparar versões do plano.",
+    ler:["<b>Procurar objetivo</b>: indica um resultado desejado (ex.: resultado líquido 0 no ano 1) e calcula quanto uma variável tem de mudar para o atingir.",
+      "<b>Grelha volume × preço</b>: o mesmo indicador em 25 combinações. O centro é a situação atual. Clique numa célula para a testar no simulador.",
+      "<b>Que variável pesa mais</b>: o efeito de mudar cada pressuposto em ±10%. As barras maiores são os riscos a validar primeiro.",
+      "<b>Cenários</b>: guarde versões (ex.: conservador, base, otimista) e compare-as lado a lado."],
+    alerta:["Um único pressuposto a explicar quase toda a variação: valide-o antes de avançar.","Cenário conservador com VAL negativo ou falta de caixa."],
+    dica:"Apresente sempre pelo menos três cenários num plano de negócio. Mostra que pensou no risco.",
+    leitura: R => { const testes = [["vol","o volume de vendas","do volume de vendas"],["preco","o preço","do preço"],["fse","os FSE","dos FSE"],["pessoal","as remunerações","das remunerações"]];
+      const imp = testes.map(([k,l,d]) => [l, d, Math.abs(comSim({[k]:num(S.sim[k])+10}).val.valVR - comSim({[k]:num(S.sim[k])-10}).val.valVR)]).sort((a,b)=>b[2]-a[2]);
+      return `a variável que mais mexe no VAL é ${imp[0][0]} (${eur(imp[0][2])} € de diferença entre −10% e +10%), seguida ${imp[1][1]}.`; }
+  },
+  montecarlo:{
+    titulo:"Como ler a simulação de Monte Carlo",
+    oque:"Em vez de um único resultado, mostra o leque de resultados possíveis e a sua probabilidade, sorteando milhares de combinações dos pressupostos incertos.",
+    ler:["Para cada variável indique o <b>mínimo</b>, o <b>mais provável</b> e o <b>máximo</b> (em % face ao plano). A <b>volatilidade anual</b> acrescenta oscilações de ano para ano.",
+      "<b>Probabilidades</b> no topo: a parte das simulações em que algo acontece (ex.: VAL positivo em 90% dos casos).",
+      "<b>Histograma</b>: quantas simulações caem em cada intervalo de valores. A linha verde é a probabilidade acumulada.",
+      "<b>P5 / P95</b>: 90% das simulações ficam entre estes dois valores. A <b>mediana</b> (P50) é o valor do meio.",
+      "<b>Leque</b>: as faixas mostram a incerteza a crescer ao longo dos anos, comparada com o plano sem incerteza."],
+    alerta:["Probabilidade de VAL negativo acima de 20–30%.","Probabilidade alta de precisar de crédito de curto prazo.","Mediana muito abaixo do plano determinístico: o plano base é otimista."],
+    dica:"Os resultados só são tão bons quanto os intervalos. Defina-os com base em dados (concorrência, clientes-piloto), não por intuição.",
+    leitura: () => { const r = mcEstado.res; if (!r) return "ainda não correu nenhuma simulação.";
+      const A = r.amostras, p = A.filter(o => o.valVR > 0).length / A.length; return `na última simulação (${A.length.toLocaleString("pt-PT")} corridas), o VAL foi positivo em ${pct(p)} dos casos.`; }
+  }
+};
+
+function ajuda(k){
+  const a = AJUDA[k]; if (!a || !ajudaVisivel) return "";
+  let leitura = ""; try { leitura = a.leitura(R, S); } catch(e){ leitura = ""; }
+  const aberta = ajudaAberta[k] !== undefined ? ajudaAberta[k] : true;
+  return `<details class="ajuda no-print" data-ajuda="${k}"${aberta ? " open" : ""}>
+    <summary><span class="ajuda-i">?</span>${a.titulo}<span class="ajuda-toggle">${aberta ? "Esconder" : "Mostrar"}</span></summary>
+    <div class="ajuda-corpo">
+      <div class="ajuda-bloco"><h3>O que é</h3><p>${a.oque}</p></div>
+      <div class="ajuda-bloco ajuda-largo"><h3>Como ler</h3><ul>${a.ler.map(l=>`<li>${l}</li>`).join("")}</ul></div>
+      <div class="ajuda-bloco"><h3>Sinais de alerta</h3><ul>${a.alerta.map(l=>`<li>${l}</li>`).join("")}</ul><h3>Dica</h3><p>${a.dica}</p></div>
+    </div>
+    ${leitura ? `<div class="ajuda-plano"><b>No seu plano:</b> ${leitura}</div>` : ""}
+  </details>`;
+}
+function aplicarAjudaVisivel(v){
+  ajudaVisivel = v;
+  try { localStorage.setItem(AJUDA_KEY, v ? "1" : "0"); } catch(e){}
+  const b = $("btnAjuda"); if (b){ b.classList.toggle("on", v); b.title = v ? "Esconder as ajudas" : "Mostrar as ajudas"; }
+}
+
+/* ---------- ajuda por campo, em cada subsecção ---------- */
+// chave = início do título (h2) da caixa; valor = lista [campo, explicação]
+const CAMPOS = {
+  /* ===== Resumo ===== */
+  "kpis-resumo": [
+    ["Vendas no ano 1", "Total de vendas e serviços prestados no primeiro ano, sem IVA. Por baixo, o mesmo valor no ano cruzeiro (4.º ano), quando a atividade já está estabilizada."],
+    ["Resultado líquido ano 1", "Lucro ou prejuízo depois de todos os gastos, juros e impostos. É o que sobra para os sócios no primeiro ano."],
+    ["VAL (valor residual)", "Valor atual líquido do projeto: soma dos fluxos de caixa futuros, descontados à taxa de risco (WACC), mais o valor dos ativos no fim do período. Positivo = o projeto cria valor."],
+    ["TIR", "Taxa interna de rendibilidade: a taxa de desconto que tornaria o VAL igual a zero. Compara-se com o WACC. Aparece \"n.a.\" quando não há investimento inicial (fluxos sempre positivos)."],
+    ["Ponto crítico ano 1", "Vendas mínimas para não ter prejuízo no ano 1, e o equivalente em unidades (dias, horas…) ao preço médio."],
+    ["Caixa mínima no período", "O saldo de caixa mais baixo no fim de qualquer ano. Indica se o capital e os financiamentos chegam."],
+    ["▲ / ▼ vs. pressupostos", "Quando o simulador está ativo, mostra a diferença face ao plano sem ajustes."]
+  ],
+  "Simulador": [
+    ["Volume de vendas", "Multiplica todas as quantidades vendidas (dias, unidades, projetos) por esta percentagem, em todos os anos."],
+    ["Preço de venda", "Ajusta todos os preços unitários na mesma percentagem."],
+    ["Fornecimentos e serviços externos", "Aumenta ou reduz todas as rubricas de FSE (contabilidade, publicidade, software…)."],
+    ["Remunerações", "Ajusta os salários brutos; a TSU e o seguro de acidentes acompanham automaticamente."],
+    ["Prémio de risco adicional", "Pontos percentuais somados ao custo do capital próprio. Mais risco = taxa de desconto maior = VAL menor."],
+    ["Capital social", "Altera diretamente o capital investido pelos sócios no ano 0 (este slider muda o pressuposto)."],
+    ["Crescimento na perpetuidade", "Crescimento anual assumido depois do último ano, usado no VAL com perpetuidade."],
+    ["Prazo médio de recebimento", "Dias que os clientes demoram a pagar. Mais dias = mais dinheiro preso em clientes = menos caixa."],
+    ["Repor ajustes / Aplicar", "\"Repor\" volta a zero sem tocar nos pressupostos. \"Aplicar\" grava os ajustes nos pressupostos e repõe os sliders."]
+  ],
+  "Evolução": [
+    ["Barras de vendas", "Vendas e serviços prestados de cada ano, sem IVA."],
+    ["Barras de gastos", "Fornecimentos e serviços externos mais gastos com pessoal (não inclui amortizações, juros nem impostos)."],
+    ["Barras de resultado líquido", "Lucro (acima de zero) ou prejuízo (abaixo de zero) de cada ano."],
+    ["Linha de caixa", "Saldo de caixa no fim de cada ano, lido no eixo da direita. Passe o rato pelos pontos para ver os valores."]
+  ],
+  "Síntese": [
+    ["Vendas e serviços prestados", "Rendimento da atividade, sem IVA."],
+    ["EBITDA", "Resultado antes de juros, impostos, depreciações e amortizações: mede a rentabilidade da operação."],
+    ["Resultado líquido", "Resultado final do ano, depois de impostos."],
+    ["Caixa no fim do ano", "Dinheiro disponível em 31 de dezembro."],
+    ["Capital próprio", "Capital dos sócios mais resultados acumulados."],
+    ["Margem EBITDA", "EBITDA ÷ vendas: que parte de cada euro vendido fica antes de juros, impostos e amortizações."],
+    ["Autonomia financeira", "Capital próprio ÷ ativo: quanto do que a empresa tem é financiado pelos sócios."]
+  ],
+
+  /* ===== Pressupostos ===== */
+  "Identificação e calendário": [
+    ["Empresa / Projeto", "Nome da empresa e descrição curta do projeto. Aparecem no cabeçalho e nos ficheiros exportados."],
+    ["Ano de início (ano 0)", "Primeiro ano de atividade. Os restantes cinco anos seguem-se automaticamente."],
+    ["Meses de atividade no ano 0", "Se a empresa arranca a meio do ano, indique os meses de funcionamento (1 a 12). Afeta salários e prazos de recebimento e pagamento no ano 0."],
+    ["Crescimento anual para o botão ⇢", "Percentagem usada pelo botão ⇢ ao lado do primeiro ano: copia esse valor para os anos seguintes, crescendo a esta taxa (0 = valor igual em todos os anos)."]
+  ],
+  "Vendas e serviços prestados": [
+    ["Linha de receita", "Nome de um produto ou serviço. Crie uma linha por tipo de venda com preço próprio."],
+    ["Quantidade", "Unidades vendidas em cada ano: dias faturáveis, horas, projetos, peças…"],
+    ["Preço (€)", "Preço unitário sem IVA em cada ano. Vendas = quantidade × preço."],
+    ["+ Linha de receita / ×", "Acrescenta ou remove uma linha de venda."]
+  ],
+  "Fornecimentos e serviços externos": [
+    ["Rubrica", "Tipo de gasto com terceiros: contabilidade, rendas, energia, comunicações, software, publicidade, deslocações, seguros, subcontratos…"],
+    ["Fixo", "Marcado: o gasto existe mesmo sem vendas (conta como custo fixo no ponto crítico). Desmarcado: varia com as vendas (ex.: comissões, subcontratação)."],
+    ["Valores por ano", "Montante anual sem IVA."],
+    ["Total FSE", "Soma de todas as rubricas em cada ano."]
+  ],
+  "Pessoal": [
+    ["Função", "Cargo ou grupo de pessoas com o mesmo salário."],
+    ["Bruto/mês", "Remuneração base mensal bruta, por pessoa."],
+    ["Meses", "Meses pagos por ano; 14 inclui os subsídios de férias e de Natal."],
+    ["Nº por ano", "Quantas pessoas existem nessa função em cada ano (aceita decimais, ex.: 0,5 para meio tempo)."],
+    ["Outros gastos com pessoal", "Formação, medicina do trabalho, fardamento e outros gastos anuais com pessoas que não são salário."],
+    ["Total gastos com pessoal", "Salários + TSU da entidade empregadora + seguro de acidentes de trabalho + outros gastos."]
+  ],
+  "Fiscalidade, encargos e prazos": [
+    ["Taxa de IRC", "Imposto sobre o lucro tributável. As PME pagam uma taxa reduzida sobre os primeiros 50 000 €; acima disso aplica-se a taxa geral."],
+    ["Derrama municipal", "Imposto municipal sobre o lucro tributável; a taxa depende do concelho da sede."],
+    ["TSU entidade empregadora", "Contribuição para a Segurança Social paga pela empresa sobre os salários (taxa geral 23,75%; os gerentes podem ter outra taxa)."],
+    ["TSU trabalhador", "Parte descontada ao trabalhador (11%). Não é custo da empresa, mas é entregue ao Estado, por isso entra na tesouraria."],
+    ["Seguro de acidentes de trabalho", "Percentagem das remunerações paga à seguradora."],
+    ["IVA nas vendas / compras", "Taxas usadas para calcular o IVA a receber dos clientes e a pagar aos fornecedores, que afetam o fundo de maneio."],
+    ["Prazo médio de recebimento", "Dias que, em média, os clientes demoram a pagar."],
+    ["Prazo médio de pagamento", "Dias que, em média, a empresa demora a pagar aos fornecedores."],
+    ["Reserva legal", "Parte do lucro que fica obrigatoriamente na empresa (nas sociedades, pelo menos 5% até atingir 20% do capital)."],
+    ["Dividendos", "Percentagem do lucro do ano anterior distribuída aos sócios (sai da caixa)."]
+  ],
+  "Investimento em ativos fixos": [
+    ["Ativo", "Bem que dura mais de um ano: computadores, equipamentos, viaturas, obras, software, site…"],
+    ["Ano", "Ano em que o investimento é feito (e pago)."],
+    ["Valor (€)", "Custo de aquisição sem IVA."],
+    ["Vida útil (anos)", "Anos ao longo dos quais o custo é distribuído como amortização (ex.: computadores 3, mobiliário 8, viaturas 4)."]
+  ],
+  "Financiamento": [
+    ["Capital social (ano 0)", "Dinheiro que os sócios investem na constituição. Fica na empresa como capital próprio."],
+    ["Prestações suplementares", "Entradas adicionais dos sócios em anos seguintes, sem aumentar o capital social."],
+    ["Empréstimo", "Nome do financiamento (bancário, linha de apoio, etc.)."],
+    ["Ano / Montante", "Ano em que o dinheiro entra e valor recebido."],
+    ["Taxa (%)", "Taxa de juro anual, calculada sobre o capital em dívida no início de cada ano."],
+    ["Prazo total (anos)", "Número total de anos até ao último reembolso, incluindo a carência."],
+    ["Carência (anos)", "Anos iniciais em que só se pagam juros; o capital começa a ser reembolsado depois, em prestações iguais."]
+  ],
+  "Tesouraria": [
+    ["Caixa mínima de segurança", "Saldo que a empresa quer ter sempre. Se a caixa ficar abaixo, o modelo pede crédito de curto prazo."],
+    ["Taxa do financiamento de curto prazo", "Juro anual desse crédito de emergência."],
+    ["Aplicar excedentes acima de", "A partir deste saldo, o dinheiro em excesso é aplicado e rende juros."],
+    ["Taxa das aplicações", "Rendimento anual das aplicações de excedentes."]
+  ],
+  "Custo do capital": [
+    ["Taxa sem risco (Rf)", "Rendimento de um investimento quase sem risco; normalmente a taxa das obrigações do Tesouro a 10 anos."],
+    ["Beta", "Sensibilidade do negócio ao mercado. 1 = risco igual ao mercado; acima de 1 = mais arriscado."],
+    ["Rendibilidade do mercado (Rm)", "Retorno médio esperado do mercado acionista. Rm − Rf é o prémio de risco de mercado."],
+    ["Prémio adicional", "Risco extra por ser uma empresa pequena, nova ou de um país específico. Soma-se ao custo do capital próprio."],
+    ["Crescimento na perpetuidade (g)", "Crescimento anual assumido para sempre depois do último ano; tem de ser inferior ao WACC."]
+  ],
+
+  /* ===== Demonstração de Resultados ===== */
+  "Demonstração de Resultados": [
+    ["Vendas e serviços prestados", "Rendimentos da atividade principal, sem IVA."],
+    ["Fornecimentos e serviços externos", "Gastos com terceiros (rendas, contabilidade, software, publicidade…)."],
+    ["Gastos com o pessoal", "Remunerações, encargos sociais (TSU), seguro de acidentes e outros gastos com pessoas."],
+    ["EBITDA", "Vendas − FSE − pessoal. Resultado da operação antes de amortizações, juros e impostos."],
+    ["Depreciações e amortizações", "Parte anual do custo dos investimentos em ativos fixos. É um gasto, mas não sai da caixa."],
+    ["EBIT", "EBITDA − amortizações. Resultado operacional."],
+    ["Juros e rendimentos obtidos", "Juros das aplicações de excedentes de caixa."],
+    ["Juros e gastos suportados", "Juros dos empréstimos e do crédito de curto prazo."],
+    ["Resultado antes de impostos", "EBIT + juros obtidos − juros suportados."],
+    ["IRC", "Imposto sobre o lucro, depois de deduzir prejuízos de anos anteriores (até 65% do lucro)."],
+    ["Derrama municipal", "Imposto municipal sobre o lucro."],
+    ["Resultado líquido do período", "Lucro ou prejuízo final do ano."],
+    ["Prejuízos fiscais por deduzir", "Prejuízos acumulados que ainda podem reduzir o IRC dos anos seguintes."]
+  ],
+
+  /* ===== Balanço ===== */
+  "Balanço previsional": [
+    ["Ativos fixos líquidos", "Valor dos investimentos menos as amortizações acumuladas."],
+    ["Clientes", "Vendas faturadas (com IVA) ainda por receber no fim do ano, segundo o prazo médio de recebimento."],
+    ["Caixa e depósitos bancários", "Dinheiro disponível no fim do ano."],
+    ["Capital social e prestações suplementares", "Dinheiro investido pelos sócios."],
+    ["Reservas legais", "Lucros retidos obrigatoriamente na empresa."],
+    ["Resultados transitados", "Lucros (ou prejuízos) de anos anteriores que não foram distribuídos."],
+    ["Resultado líquido do período", "Resultado do próprio ano, ainda por aplicar."],
+    ["Financiamentos obtidos (médio/longo prazo)", "Capital em dívida dos empréstimos no fim do ano."],
+    ["Financiamentos de curto prazo", "Crédito pedido para manter a caixa mínima; é reembolsado no ano seguinte."],
+    ["Fornecedores", "Compras (com IVA) ainda por pagar, segundo o prazo médio de pagamento."],
+    ["Estado e outros entes públicos", "IVA a entregar, contribuições para a Segurança Social do último mês e IRC do ano, pago no ano seguinte."],
+    ["Verificação", "Ativo − capital próprio − passivo. Deve ser zero em todos os anos."]
+  ],
+
+  /* ===== Tesouraria ===== */
+  "Mapa de tesouraria": [
+    ["Caixa no início do ano", "Saldo que transita do fim do ano anterior."],
+    ["Resultado líquido", "Ponto de partida: o lucro do ano."],
+    ["+ Depreciações e amortizações", "Somam-se de volta porque reduziram o lucro mas não saíram da caixa."],
+    ["− Variação do fundo de maneio", "Se clientes a receber aumentam mais do que fornecedores e Estado a pagar, há dinheiro preso no negócio (sai da caixa)."],
+    ["Fluxo operacional", "Dinheiro gerado pela atividade no ano."],
+    ["Investimento em ativos fixos", "Pagamentos de equipamentos e outros ativos."],
+    ["Capital e prestações suplementares", "Entradas de dinheiro dos sócios."],
+    ["Empréstimos obtidos / reembolso", "Dinheiro recebido de empréstimos e capital devolvido ao banco."],
+    ["Financiamento de curto prazo", "Crédito automático quando a caixa ficaria abaixo do mínimo; devolvido no ano seguinte."],
+    ["Dividendos", "Lucros pagos aos sócios."],
+    ["Caixa no fim do ano", "Caixa inicial + todos os fluxos do ano."],
+    ["Fundo de maneio", "Clientes − fornecedores − Estado: o dinheiro de que o ciclo do negócio precisa."]
+  ],
+
+  /* ===== Avaliação ===== */
+  "kpis-avaliacao": [
+    ["Custo do capital próprio", "Rendibilidade que os sócios exigem pelo risco: Rf + beta × (Rm − Rf) + prémio (modelo CAPM)."],
+    ["WACC", "Custo médio ponderado do capital: média do custo do capital próprio e do custo da dívida (depois de impostos), pesados pela forma como o projeto é financiado."],
+    ["VAL c/ valor residual", "Fluxos descontados mais o valor dos ativos e do fundo de maneio no fim do período. Abordagem prudente."],
+    ["VAL c/ perpetuidade", "Fluxos descontados mais o valor de todos os fluxos depois do último ano, a crescer à taxa g. Costuma dar valores muito maiores."]
+  ],
+  "Free cash flow": [
+    ["EBIT", "Resultado operacional do ano."],
+    ["− Imposto sobre o EBIT", "Imposto que seria pago sobre o resultado operacional, sem considerar juros (ótica do projeto)."],
+    ["+ Depreciações e amortizações", "Não saem da caixa, por isso somam-se."],
+    ["− Variação do fundo de maneio operacional", "Dinheiro adicional preso em clientes, líquido de fornecedores e Estado."],
+    ["− Investimento (CAPEX)", "Compras de ativos fixos."],
+    ["Free cash flow", "Dinheiro livre gerado pelo projeto, antes de pagar a bancos e sócios."],
+    ["Valor residual / Perpetuidade", "Valor atribuído ao que existe ou é gerado depois do último ano."],
+    ["Fator de atualização", "1 ÷ (1 + WACC)^ano: quanto vale hoje 1 € recebido nesse ano. O ano 0 não é descontado."],
+    ["Fluxo descontado acumulado", "Soma dos fluxos já descontados até esse ano. Quando passa a positivo, o investimento está recuperado (payback)."]
+  ],
+
+  /* ===== Rácios ===== */
+  "Ponto crítico": [
+    ["Custos fixos", "Gastos que não dependem das vendas: FSE marcados como fixos, pessoal, amortizações e juros."],
+    ["Custos variáveis", "FSE não marcados como fixos; crescem com as vendas."],
+    ["Ponto crítico de vendas", "Custos fixos ÷ (1 − custos variáveis ÷ vendas): vendas mínimas para resultado zero."],
+    ["Ponto crítico em quantidade", "O mesmo, convertido em unidades ao preço médio de venda (ex.: dias faturáveis)."],
+    ["Margem de segurança", "(Vendas − ponto crítico) ÷ vendas: quanto as vendas podem cair antes de haver prejuízo."]
+  ],
+  "Rácios": [
+    ["Margem EBITDA / operacional / líquida", "EBITDA, EBIT ou resultado líquido ÷ vendas."],
+    ["Rendibilidade do ativo", "EBIT ÷ ativo total: quanto rendem os recursos da empresa."],
+    ["ROE", "Resultado líquido ÷ capital próprio: rendibilidade do dinheiro dos sócios."],
+    ["Rotação do ativo", "Vendas ÷ ativo: quantos euros de vendas gera cada euro de ativo."],
+    ["Liquidez geral", "(Clientes + caixa) ÷ passivo de curto prazo. Acima de 1 = consegue pagar as dívidas de curto prazo."],
+    ["Autonomia financeira", "Capital próprio ÷ ativo."],
+    ["Solvabilidade", "Capital próprio ÷ passivo: quantos euros dos sócios existem por cada euro devido a terceiros."],
+    ["Endividamento", "Passivo ÷ ativo: parte do ativo financiada por terceiros."],
+    ["Cobertura de juros", "EBIT ÷ juros: quantas vezes o resultado operacional paga os juros."]
+  ],
+
+  /* ===== Sensibilidade e cenários ===== */
+  "Procurar objetivo": [
+    ["Indicador", "O resultado que quer atingir (VAL, resultado líquido de um ano, caixa…)."],
+    ["Ano", "Ano do indicador, quando se aplica a um ano específico."],
+    ["Valor-alvo", "O valor desejado. Ex.: 0 para encontrar o ponto em que deixa de haver prejuízo."],
+    ["Variável a ajustar", "O pressuposto que o cálculo vai mudar (volume, preço, FSE ou remunerações), mantendo todos os outros."],
+    ["Resultado", "A variação percentual necessária e, para preço e volume, o valor equivalente. \"Aplicar no simulador\" passa-a para o Resumo."]
+  ],
+  "Sensibilidade: volume": [
+    ["Linhas (preço)", "Variação do preço face à situação atual: −20% a +20%."],
+    ["Colunas (volume)", "Variação das quantidades vendidas: −20% a +20%."],
+    ["Células", "Valor do indicador escolhido para cada combinação, com o plano recalculado por inteiro. Cores mais fortes = valores mais altos; vermelho = negativo."],
+    ["Célula central", "A situação atual (com os ajustes do simulador, se houver)."]
+  ],
+  "Que variável pesa mais": [
+    ["Barra à esquerda / direita", "Quanto muda o indicador quando a variável desce ou sobe (±10%, ou ±2 pontos no prémio de risco)."],
+    ["Ordem", "As variáveis estão ordenadas da mais para a menos influente: as do topo são as que mais vale a pena validar."]
+  ],
+  "Cenários": [
+    ["Nome do cenário", "Etiqueta para identificar a versão (ex.: \"Conservador\", \"Preço 700 €/dia\")."],
+    ["Guardar plano atual como cenário", "Grava uma cópia completa dos pressupostos atuais, incluindo os ajustes do simulador."],
+    ["Colunas da tabela", "Vendas e resultado líquido do 1.º e 4.º anos, caixa mínima, VAL e TIR de cada cenário."],
+    ["Carregar / Atualizar / ×", "Carregar substitui o plano atual pelo cenário; Atualizar grava o plano atual por cima do cenário; × apaga-o."]
+  ],
+
+  /* ===== Monte Carlo ===== */
+  "Simulação de Monte Carlo": [
+    ["Mínimo (%)", "A pior variação plausível face ao plano (ex.: −30% = vender 30% menos)."],
+    ["Mais provável (%)", "A variação que considera mais provável; 0 = o plano tal como está."],
+    ["Máximo (%)", "A melhor variação plausível."],
+    ["Volatilidade anual (σ, %)", "Oscilação aleatória adicional de ano para ano (desvio-padrão). 0 = sem oscilação anual."],
+    ["Nº de simulações", "Quantas vezes o plano é recalculado. Mais simulações = resultados mais estáveis, mas mais lentos."],
+    ["Semente aleatória", "Número que fixa a sequência de sorteios: a mesma semente dá sempre os mesmos resultados. \"Nova semente\" sorteia outra."]
+  ],
+  "kpis-montecarlo": [
+    ["Probabilidade de VAL positivo", "Percentagem das simulações em que o projeto cria valor."],
+    ["VAL esperado (média)", "Média do VAL em todas as simulações, com o intervalo P5–P95 (90% dos casos ficam entre estes valores)."],
+    ["Prejuízo no 1.º ano", "Percentagem das simulações com resultado líquido negativo no primeiro ano."],
+    ["Precisa de crédito de curto prazo", "Percentagem das simulações em que a caixa desceria abaixo do mínimo de segurança em algum ano."],
+    ["Prejuízo acumulado no período", "Percentagem das simulações em que a soma dos resultados dos seis anos é negativa."]
+  ],
+  "Distribuição": [
+    ["Barras", "Número de simulações em cada intervalo de valores. Barras vermelhas = valores negativos."],
+    ["Curva verde/laranja", "Probabilidade acumulada (eixo da direita): a percentagem de simulações abaixo de cada valor."],
+    ["P5 / Mediana / P95", "5% das simulações ficam abaixo de P5, metade abaixo da mediana e 95% abaixo de P95."],
+    ["Média", "Valor médio de todas as simulações."]
+  ],
+  "Intervalos ao longo do tempo": [
+    ["Faixa clara (P5–P95)", "Intervalo onde ficam 90% das simulações em cada ano."],
+    ["Faixa escura (P25–P75)", "Intervalo onde fica a metade central das simulações."],
+    ["Mediana", "Valor do meio em cada ano."],
+    ["Plano determinístico", "O valor do plano sem incerteza, para comparação."],
+    ["Tabela", "Os mesmos percentis em números, ano a ano."]
+  ],
+  "Que incerteza mais pesa": [
+    ["Correlação", "Entre −1 e +1: mede quanto o valor sorteado de cada variável acompanha o indicador. Perto de ±1 = explica muito; perto de 0 = pouco."],
+    ["Sinal", "Positivo = quando a variável sobe, o indicador sobe (ex.: volume). Negativo = sobe a variável, desce o indicador (ex.: custos)."],
+    ["Descarregar as simulações", "Exporta todas as simulações em CSV: valores sorteados e resultados, para análise em Excel."]
+  ]
+};
+const CAMPOS_KPI = {"t-resumo":"kpis-resumo", "t-avaliacao":"kpis-avaliacao", "t-montecarlo":"kpis-montecarlo"};
+
+function painelCampos(chave){
+  const lista = CAMPOS[chave]; if (!lista) return null;
+  const id = "c:" + chave, aberta = !!ajudaAberta[id];
+  const d = document.createElement("details");
+  d.className = "ajuda-sub no-print"; d.dataset.ajuda = id; if (aberta) d.open = true;
+  d.innerHTML = `<summary><span class="ajuda-sub-i">i</span>${chave.startsWith("kpis-") ? "O que significa cada indicador" : "O que significa cada campo"}</summary>
+    <dl>${lista.map(([t, e]) => `<dt>${t}</dt><dd>${e}</dd>`).join("")}</dl>`;
+  return d;
+}
+function decorarCampos(raiz){
+  if (!ajudaVisivel || !raiz) return;
+  raiz.querySelectorAll(".card").forEach(card => {
+    if (card.querySelector(":scope > details.ajuda-sub")) return;
+    const h2 = card.querySelector(":scope > h2"); if (!h2) return;
+    const titulo = h2.textContent.trim();
+    const chave = Object.keys(CAMPOS).find(k => !k.startsWith("kpis-") && titulo.startsWith(k));
+    if (!chave) return;
+    const painel = painelCampos(chave);
+    const ref = card.querySelector(":scope > p.hint") || h2;
+    ref.after(painel);
+  });
+  const kk = CAMPOS_KPI[raiz.id];
+  if (kk) raiz.querySelectorAll(".kpis").forEach(g => {
+    if (g.previousElementSibling && g.previousElementSibling.matches("details.ajuda-sub")) return;
+    const p = painelCampos(kk); p.classList.add("ajuda-kpis"); g.before(p);
+  });
+}
+function decorarTudo(){ ["t-resumo","t-pressupostos","t-dr","t-balanco","t-tesouraria","t-avaliacao","t-racios","t-analise","t-montecarlo"].forEach(id => decorarCampos($(id))); }
+
 /* ---------- simulador ---------- */
 const SLIDERS = [
   ["vol","Volume de vendas (quantidades)",-50,50,1,"%","Ajusta todas as quantidades vendidas"],
@@ -368,7 +797,8 @@ function renderBadge(){
 }
 
 function renderResumo(){
-  if (!$("simCard")) $("t-resumo").innerHTML = renderSimulador() + '<div id="resumoOut"></div>';
+  if (!$("simCard")) $("t-resumo").innerHTML = '<div id="ajuda-resumo"></div>' + renderSimulador() + '<div id="resumoOut"></div>';
+  $("ajuda-resumo").innerHTML = ajuda("resumo");
   const V = R.val, anoC = 3;
   const okBal = R.check.every(c => Math.abs(c) < 0.5);
   const caixaMin = Math.min(...R.caixa);
@@ -432,7 +862,7 @@ function grafico(){
 }
 
 function renderDR(){
-  $("t-dr").innerHTML = `<div class="card scroll"><h2>Demonstração de Resultados previsional</h2>
+  $("t-dr").innerHTML = ajuda("dr") + `<div class="card scroll"><h2>Demonstração de Resultados previsional</h2>
   <p class="hint">Valores em euros. Os juros são calculados sobre os saldos no início de cada ano.</p>
   <table>${anosHead()}<tbody>
     ${linha("Vendas e serviços prestados", R.vendas)}
@@ -456,7 +886,7 @@ function renderDR(){
 
 function renderBalanco(){
   const ok = R.check.every(c => Math.abs(c) < 0.5);
-  $("t-balanco").innerHTML = `<div class="card scroll"><h2>Balanço previsional</h2>
+  $("t-balanco").innerHTML = ajuda("balanco") + `<div class="card scroll"><h2>Balanço previsional</h2>
   <p class="hint">${ok ? "<span class='badge'>O balanço fecha em todos os anos</span>" : "<span class='badge bad'>Diferença no balanço</span>"}</p>
   <table>${anosHead()}<tbody>
     ${sec("Ativo")}
@@ -484,7 +914,7 @@ function renderBalanco(){
 function renderTesouraria(){
   const op = R.rl.map((v,t)=> v + R.depr[t] - R.varFM[t]);
   const fin = R.capitalEntradas.map((v,t)=> v + R.empDesemb[t] - R.empReemb[t] + R.cpNovo[t] - R.cpReemb[t] - R.dividendos[t]);
-  $("t-tesouraria").innerHTML = `<div class="card scroll"><h2>Mapa de tesouraria (método indireto)</h2>
+  $("t-tesouraria").innerHTML = ajuda("tesouraria") + `<div class="card scroll"><h2>Mapa de tesouraria (método indireto)</h2>
   <p class="hint">Se a caixa ficar abaixo do mínimo de segurança, o modelo contrata financiamento de curto prazo, reembolsado no ano seguinte.</p>
   <table>${anosHead()}<tbody>
     ${linha("Caixa no início do ano", R.caixaIni)}
@@ -515,7 +945,7 @@ function renderTesouraria(){
 function renderAvaliacao(){
   const V = R.val;
   const pb = v => isFinite(v) ? x2(v)+" anos" : "não recupera no período";
-  $("t-avaliacao").innerHTML = `
+  $("t-avaliacao").innerHTML = ajuda("avaliacao") + `
   <div class="kpis">
     <div class="kpi"><div class="l">Custo do capital próprio</div><div class="v">${pct(V.ke)}</div><div class="s">Rf + β × (Rm − Rf) + prémio</div></div>
     <div class="kpi"><div class="l">WACC</div><div class="v">${pct(V.wacc)}</div><div class="s">CP ${pct(V.wE)} · Dívida ${pct(V.wD)}</div></div>
@@ -541,7 +971,7 @@ function renderAvaliacao(){
 
 function renderRacios(){
   const Q = R.rac;
-  $("t-racios").innerHTML = `<div class="card scroll"><h2>Ponto crítico</h2>
+  $("t-racios").innerHTML = ajuda("racios") + `<div class="card scroll"><h2>Ponto crítico</h2>
   <p class="hint">Custos fixos = FSE marcados como fixos + pessoal + amortizações + juros. Custos variáveis = restantes FSE.</p>
   <table>${anosHead()}<tbody>
     ${linha("Vendas", R.vendas)}
@@ -635,7 +1065,7 @@ function renderAnalise(){
   const cen = S.cenarios.map((c,i)=>{ let Rc; try { Rc = calcular(normalizar(c.dados)); } catch(e){ return ""; }
     return `<tr><td class="lbl">${esc(c.nome)}</td><td>${eur(Rc.vendas[0])}</td><td>${eur(Rc.rl[0])}</td><td>${eur(Rc.rl[Math.min(3,N-1)])}</td><td>${eur(Math.min(...Rc.caixa))}</td><td>${eur(Rc.val.valVR)}</td><td>${isFinite(Rc.val.tirVR)?pct(Rc.val.tirVR):"n.a."}</td>
       <td style="white-space:nowrap"><button class="link" data-cen-load="${i}">Carregar</button><button class="link" data-cen-upd="${i}" title="Substituir pelo plano atual">Atualizar</button><button class="x" data-cen-del="${i}" title="Apagar">×</button></td></tr>`; }).join("");
-  $("t-analise").innerHTML = `
+  $("t-analise").innerHTML = ajuda("analise") + `
   <div class="card"><h2>Procurar objetivo</h2>
     <p class="hint">Calcula quanto uma variável tem de mudar para atingir um valor (ex.: que preço dá resultado líquido zero no primeiro ano?).</p>
     <div class="flex">
@@ -665,6 +1095,7 @@ function renderAnalise(){
     ${S.cenarios.length ? `<table><thead><tr><th>Cenário</th><th>Vendas ${R.anos[0]}</th><th>RL ${R.anos[0]}</th><th>RL ${R.anos[Math.min(3,N-1)]}</th><th>Caixa mínima</th><th>VAL</th><th>TIR</th><th></th></tr></thead><tbody>
       <tr class="sub"><td class="lbl"><b>Plano atual${simAtivo()?" (com simulação)":""}</b></td><td>${eur(R.vendas[0])}</td><td>${eur(R.rl[0])}</td><td>${eur(R.rl[Math.min(3,N-1)])}</td><td>${eur(Math.min(...R.caixa))}</td><td>${eur(R.val.valVR)}</td><td>${isFinite(R.val.tirVR)?pct(R.val.tirVR):"n.a."}</td><td></td></tr>
       ${cen}</tbody></table>` : `<p class="note">Ainda não há cenários guardados.</p>`}</div>`;
+  decorarTudo();
 }
 
 
@@ -821,7 +1252,7 @@ function renderMonteCarlo(){
       ${mcCorrelacoes(C.metrica, ano)}
       <div class="row-actions"><button id="mcCSV">Descarregar as simulações (CSV)</button></div></div>`;
   }
-  $("t-montecarlo").innerHTML = `
+  $("t-montecarlo").innerHTML = ajuda("montecarlo") + `
   <div class="card"><h2>Simulação de Monte Carlo</h2>
     <p class="hint">O plano é recalculado milhares de vezes. Em cada simulação, cada variável é sorteada numa distribuição triangular (mínimo, mais provável, máximo), em % face aos pressupostos e ao simulador. A volatilidade anual acrescenta uma variação aleatória diferente em cada ano.</p>
     <div class="scroll"><table class="in mcvars"><thead><tr><th>Variável</th><th>Mínimo (%)</th><th>Mais provável (%)</th><th>Máximo (%)</th><th>Volatilidade anual (σ, %)</th></tr></thead>
@@ -834,6 +1265,7 @@ function renderMonteCarlo(){
     </div>
     <p class="note" style="margin-top:8px">A mesma semente dá sempre os mesmos resultados, para poder comparar alterações aos pressupostos.</p></div>
   ${out}`;
+  decorarTudo();
 }
 
 /* ---------- pressupostos (entradas) ---------- */
@@ -850,7 +1282,7 @@ function selAno(path, val){ return `<select data-path="${path}" data-num="1">${R
 
 function renderPressupostos(){
   const g = S.geral;
-  $("t-pressupostos").innerHTML = `
+  $("t-pressupostos").innerHTML = ajuda("pressupostos") + `
   <div class="card"><h2>Identificação e calendário</h2><p class="hint">O ano 0 é o primeiro ano de atividade. Os campos amarelos são editáveis; tudo é recalculado automaticamente e guardado neste navegador. O botão ⇢ junto ao primeiro ano preenche os anos seguintes com o crescimento indicado.</p>
     <div class="grid2">
       <label class="f">Empresa${inp("meta.empresa", S.meta.empresa, "", "text")}</label>
@@ -928,6 +1360,7 @@ function renderPressupostos(){
       ${campo("Prémio adicional (país, dimensão, startup)","avaliacao.premio",S.avaliacao.premio,"%")}
       ${campo("Crescimento na perpetuidade (g)","avaliacao.g",S.avaliacao.g,"%")}
     </div></div>`;
+  decorarTudo();
 }
 
 /* ---------- ciclo ---------- */
@@ -941,6 +1374,7 @@ function recalcular(){
 function renderSaidas(){
   renderResumo(); renderDR(); renderBalanco(); renderTesouraria(); renderAvaliacao(); renderRacios(); renderAnalise(); renderBadge();
   if (tabAtual === "montecarlo" && !mcEstado.aCorrer && mcEstado.res && !document.activeElement?.dataset?.mc) renderMonteCarlo();
+  decorarTudo();
   $("hdrEmpresa").textContent = S.meta.empresa || "Plano Financeiro a 5 Anos";
   $("hdrProjeto").textContent = S.meta.projeto || "Análise de viabilidade económica e financeira";
   document.title = (S.meta.empresa ? S.meta.empresa + " — " : "") + "Plano Financeiro a 5 Anos";
@@ -1037,6 +1471,7 @@ function init(){
     if (k === "resumo") { $("t-resumo").innerHTML = ""; renderResumo(); }
     if (k === "analise") renderAnalise();
     if (k === "montecarlo") { renderMonteCarlo(); if (!mcEstado.res && !mcEstado.aCorrer) mcCorrer(); }
+    decorarTudo();
     if (k === "pressupostos" && mostrar.pressSujo) { renderPressupostos(); mostrar.pressSujo = false; }
     try { history.replaceState(null, "", "#"+k); } catch(e){} };
   $("tabs").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b){ mostrar(b.dataset.tab); window.scrollTo(0,0);} });
@@ -1131,6 +1566,9 @@ function init(){
   });
 
   // botões gerais
+  document.addEventListener("toggle", e => { const d = e.target; if (!d.dataset || !d.dataset.ajuda) return;
+    ajudaAberta[d.dataset.ajuda] = d.open; const t = d.querySelector(".ajuda-toggle"); if (t) t.textContent = d.open ? "Esconder" : "Mostrar"; }, true);
+  $("btnAjuda").onclick = () => { aplicarAjudaVisivel(!ajudaVisivel); if (!ajudaVisivel) document.querySelectorAll("details.ajuda, details.ajuda-sub").forEach(d => d.remove()); renderAnalise.sujo = true; if (ajudaVisivel) Object.keys(AJUDA).forEach(k => ajudaAberta[k] = true); tudo(); if (tabAtual === "montecarlo") renderMonteCarlo(); toast(ajudaVisivel ? "Ajudas visíveis" : "Ajudas escondidas"); };
   $("btnTema").onclick = () => { aplicarTema(tema === "mindful" ? "classico" : "mindful", true); toast("Estilo " + PALETAS[tema].nome); };
   $("btnUndo").onclick = () => irPara(-1);
   $("btnRedo").onclick = () => irPara(1);
@@ -1153,6 +1591,8 @@ function init(){
 
   let temaGuardado = null; try { temaGuardado = localStorage.getItem(TEMA_KEY); } catch(e){}
   aplicarTema(temaGuardado || "mindful", false);
+  let ajudaGuardada = null; try { ajudaGuardada = localStorage.getItem(AJUDA_KEY); } catch(e){}
+  aplicarAjudaVisivel(ajudaGuardada !== "0");
   S = normalizar(lerLocal() || exemplo());
   registar(true);
   tudo();
