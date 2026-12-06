@@ -135,6 +135,44 @@ table.heat td.base{font-weight:700;outline:2px solid var(--navy);outline-offset:
 button.fill{border:none;background:none;color:var(--muted);padding:0 4px;font-size:13px}
 button.fill:hover{color:var(--teal);background:none}
 
+/* ---------- ajuda contextual ---------- */
+details.ajuda{background:var(--cyan-soft);border:1px solid #c6e8f0;border-radius:var(--radius);margin-bottom:16px;overflow:hidden}
+details.ajuda summary{list-style:none;cursor:pointer;padding:11px 16px;display:flex;align-items:center;gap:10px;font-weight:600;color:var(--navy)}
+details.ajuda summary::-webkit-details-marker{display:none}
+details.ajuda summary:hover{background:rgba(255,255,255,.4)}
+.ajuda-i{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--teal);color:#fff;font-size:13px;flex:none}
+.ajuda-toggle{margin-left:auto;font-weight:500;font-size:12px;color:var(--teal-ink)}
+.ajuda-corpo{display:grid;grid-template-columns:1fr 1.6fr 1.2fr;gap:6px 22px;padding:2px 16px 12px}
+.ajuda-bloco h3{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--teal-ink);margin:8px 0 4px}
+.ajuda-bloco p,.ajuda-bloco li{font-size:12.8px;line-height:1.5;color:var(--ink);margin:0}
+.ajuda-bloco ul{margin:0;padding-left:17px}
+.ajuda-bloco li{margin-bottom:3px}
+.ajuda-plano{margin:0;padding:10px 16px;background:#fff;border-top:1px solid #c6e8f0;font-size:13px;color:var(--ink)}
+.ajuda-plano b{color:var(--teal-ink)}
+header .actions button#btnAjuda.on{background:rgba(18,181,207,.22);border-color:var(--cyan);color:#fff}
+@media (max-width:900px){ .ajuda-corpo{grid-template-columns:1fr} }
+[data-theme="classico"] details.ajuda{background:#f1f6f3;border-color:#d7e6de}
+[data-theme="classico"] details.ajuda summary{color:var(--ink)}
+[data-theme="classico"] .ajuda-plano{border-top-color:#d7e6de}
+[data-theme="classico"] header .actions button#btnAjuda.on{background:var(--cyan-soft);border-color:var(--teal);color:var(--teal-ink)}
+
+/* ---------- ajuda por campo (subsecções) ---------- */
+details.ajuda-sub{margin:0 0 12px;border:1px dashed #b9dde6;border-radius:8px;background:#f8fcfd}
+details.ajuda-sub summary{list-style:none;cursor:pointer;padding:6px 10px;font-size:12.5px;color:var(--teal-ink);display:flex;align-items:center;gap:8px;font-weight:500}
+details.ajuda-sub summary::-webkit-details-marker{display:none}
+details.ajuda-sub summary::after{content:"▸";margin-left:auto;transition:transform .15s}
+details.ajuda-sub[open] summary::after{transform:rotate(90deg)}
+details.ajuda-sub summary:hover{background:var(--cyan-soft)}
+.ajuda-sub-i{width:17px;height:17px;border-radius:50%;border:1.5px solid var(--teal);color:var(--teal);display:inline-flex;align-items:center;justify-content:center;font:italic 700 11px Georgia,serif;flex:none}
+details.ajuda-sub dl{display:grid;grid-template-columns:minmax(170px,240px) 1fr;gap:6px 16px;margin:0;padding:6px 12px 12px}
+details.ajuda-sub dt{font-weight:600;font-size:12.5px;color:var(--navy)}
+details.ajuda-sub dd{margin:0;font-size:12.5px;line-height:1.5;color:var(--ink)}
+details.ajuda-kpis{background:var(--panel)}
+@media (max-width:700px){ details.ajuda-sub dl{grid-template-columns:1fr} details.ajuda-sub dd{margin-bottom:6px} }
+[data-theme="classico"] details.ajuda-sub{border-color:#d7e6de;background:#fbfcfa}
+[data-theme="classico"] details.ajuda-sub summary:hover{background:#f1f6f3}
+[data-theme="classico"] details.ajuda-sub dt{color:var(--ink)}
+
 /* ---------- Monte Carlo ---------- */
 .prog{height:8px;border-radius:999px;background:var(--cyan-soft);overflow:hidden;margin:10px 0 8px}
 .prog div{height:100%;width:0;background:var(--swirl,var(--teal));background-color:var(--teal);transition:width .15s}
