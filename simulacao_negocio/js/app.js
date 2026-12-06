@@ -729,13 +729,275 @@ const CAMPOS = {
 };
 const CAMPOS_KPI = {"t-resumo":"kpis-resumo", "t-avaliacao":"kpis-avaliacao", "t-montecarlo":"kpis-montecarlo"};
 
+/* ---------- onde cada campo entra nos cálculos e onde ver o impacto ----------
+   [usado, ver]  —  em "ver", {tab:Rótulo} cria uma ligação que abre o separador e destaca a linha */
+const USOS = {
+  "kpis-resumo": {
+    "Vendas no ano 1": ["Quantidade × preço de todas as linhas de receita (Pressupostos › Vendas), com os ajustes do simulador.", "{dr:Vendas e serviços prestados} e {resumo:Síntese}"],
+    "Resultado líquido ano 1": ["Vendas − FSE − pessoal − amortizações + juros obtidos − juros suportados − IRC − derrama.", "{dr:Resultado líquido do período}"],
+    "VAL (valor residual)": ["Free cash flows de cada ano descontados ao WACC, mais o valor residual no último ano.", "{avaliacao:Free cash flow} e {avaliacao:Fluxo descontado acumulado (c/ valor residual)}"],
+    "TIR": ["Taxa que anula o VAL dos mesmos fluxos usados no VAL com valor residual.", "{avaliacao:VAL c/ valor residual}"],
+    "Ponto crítico ano 1": ["Custos fixos ÷ (1 − custos variáveis ÷ vendas) do ano 1.", "{racios:Ponto crítico de vendas (€)}"],
+    "Caixa mínima no período": ["O menor dos saldos \"Caixa no fim do ano\" do mapa de tesouraria.", "{tesouraria:Caixa no fim do ano}"],
+    "▲ / ▼ vs. pressupostos": ["Comparação entre o plano com e sem os ajustes do simulador.", "{resumo:Simulador}"]
+  },
+  "Simulador": {
+    "Volume de vendas": ["Multiplica as quantidades de cada linha de receita → vendas → clientes, IVA, resultado, caixa, FCFF e VAL.", "{dr:Vendas e serviços prestados}, {balanco:Clientes}, {avaliacao:Free cash flow}"],
+    "Preço de venda": ["Multiplica os preços de cada linha de receita; afeta as mesmas linhas que o volume, mas também o preço médio usado no ponto crítico em quantidade.", "{dr:Vendas e serviços prestados}, {racios:Ponto crítico em quantidade (ao preço médio)}"],
+    "Fornecimentos e serviços externos": ["Multiplica todas as rubricas de FSE → EBITDA, fornecedores a pagar, IVA dedutível e custos fixos/variáveis.", "{dr:Fornecimentos e serviços externos}, {balanco:Fornecedores}, {racios:Custos fixos}"],
+    "Remunerações": ["Multiplica o salário bruto → remunerações, TSU, seguro de acidentes e Segurança Social a pagar ao Estado.", "{dr:Gastos com o pessoal}, {balanco:Estado e outros entes públicos}"],
+    "Prémio de risco adicional": ["Soma-se ao custo do capital próprio → WACC → fator de atualização → VAL e payback. Não altera resultados nem caixa.", "{avaliacao:Custo do capital próprio}, {avaliacao:Fator de atualização}"],
+    "Capital social": ["Entrada de dinheiro no ano 0 → caixa, capital próprio, autonomia financeira e pesos do WACC.", "{tesouraria:+ Capital e prestações suplementares}, {balanco:Capital social e prestações suplementares}"],
+    "Crescimento na perpetuidade": ["Só no valor da perpetuidade: FCFF do último ano × (1 + g) ÷ (WACC − g).", "{avaliacao:Perpetuidade} e {avaliacao:VAL c/ perpetuidade}"],
+    "Prazo médio de recebimento": ["Clientes = vendas com IVA × prazo ÷ dias de atividade → fundo de maneio → caixa e FCFF.", "{balanco:Clientes}, {tesouraria:− Variação do fundo de maneio}"],
+    "Repor ajustes / Aplicar": ["\"Aplicar\" multiplica as quantidades, preços, FSE e salários dos Pressupostos pelos ajustes atuais.", "{pressupostos:Vendas e serviços prestados}"]
+  },
+  "Evolução": {
+    "Barras de vendas": ["Vem da linha de vendas da Demonstração de Resultados.", "{dr:Vendas e serviços prestados}"],
+    "Barras de gastos": ["Soma de FSE e gastos com pessoal da Demonstração de Resultados.", "{dr:Fornecimentos e serviços externos} e {dr:Gastos com o pessoal}"],
+    "Barras de resultado líquido": ["Resultado líquido do período de cada ano.", "{dr:Resultado líquido do período}"],
+    "Linha de caixa": ["Caixa no fim do ano do mapa de tesouraria.", "{tesouraria:Caixa no fim do ano}"]
+  },
+  "Síntese": {
+    "Vendas e serviços prestados": ["Quantidade × preço (Pressupostos › Vendas).", "{dr:Vendas e serviços prestados}"],
+    "EBITDA": ["Vendas − FSE − gastos com pessoal.", "{dr:EBITDA}"],
+    "Resultado líquido": ["Resultado antes de impostos − IRC − derrama.", "{dr:Resultado líquido do período}"],
+    "Caixa no fim do ano": ["Caixa inicial + fluxos operacional, de investimento e de financiamento.", "{tesouraria:Caixa no fim do ano}"],
+    "Capital próprio": ["Capital + reservas + resultados transitados + resultado do ano.", "{balanco:Total do capital próprio}"],
+    "Margem EBITDA": ["EBITDA ÷ vendas.", "{racios:Margem EBITDA}"],
+    "Autonomia financeira": ["Capital próprio ÷ total do ativo.", "{racios:Autonomia financeira}"]
+  },
+  "Identificação e calendário": {
+    "Empresa / Projeto": ["Não entram nos cálculos; aparecem no cabeçalho, no título da página e no nome dos ficheiros exportados.", "Cabeçalho da página"],
+    "Ano de início (ano 0)": ["Define os anos das colunas de todos os mapas e as datas dos investimentos e empréstimos.", "Cabeçalhos das tabelas, ex.: {dr:Vendas e serviços prestados}"],
+    "Meses de atividade no ano 0": ["Proporciona os salários do ano 0 (meses ÷ 12) e os dias de atividade usados em clientes, fornecedores e Estado no ano 0.", "{dr:Gastos com o pessoal}, {balanco:Clientes}"],
+    "Crescimento anual para o botão ⇢": ["Só serve para preencher campos com o botão ⇢; não entra diretamente nos cálculos.", "As linhas preenchidas, ex.: {pressupostos:Vendas e serviços prestados}"]
+  },
+  "Vendas e serviços prestados": {
+    "Linha de receita": ["Só o nome; o preço do primeiro produto é usado nos resultados de \"Procurar objetivo\".", "{analise:Procurar objetivo}"],
+    "Quantidade": ["Vendas = Σ quantidade × preço → EBITDA, IRC, clientes, IVA a entregar, caixa, FCFF, VAL; também o preço médio (vendas ÷ quantidades) do ponto crítico.", "{dr:Vendas e serviços prestados}, {racios:Ponto crítico em quantidade (ao preço médio)}, {resumo:Vendas no ano 1}"],
+    "Preço (€)": ["Vendas = Σ quantidade × preço → as mesmas linhas que a quantidade.", "{dr:Vendas e serviços prestados}, {avaliacao:Free cash flow}"],
+    "+ Linha de receita / ×": ["Cada linha soma às vendas totais.", "{dr:Vendas e serviços prestados}"]
+  },
+  "Fornecimentos e serviços externos": {
+    "Rubrica": ["Só o nome da rubrica.", "{pressupostos:Total FSE}"],
+    "Fixo": ["Separa custos fixos e variáveis no ponto crítico e na margem de segurança. Não altera o resultado.", "{racios:Custos fixos}, {racios:Custos variáveis}, {racios:Margem de segurança}"],
+    "Valores por ano": ["Total FSE → EBITDA, IRC, fornecedores a pagar (com IVA), IVA dedutível → caixa, FCFF, VAL.", "{dr:Fornecimentos e serviços externos}, {balanco:Fornecedores}"],
+    "Total FSE": ["Soma das rubricas; é a linha de FSE da Demonstração de Resultados.", "{dr:Fornecimentos e serviços externos}"]
+  },
+  "Pessoal": {
+    "Função": ["Só o nome.", "{dr:Gastos com o pessoal}"],
+    "Bruto/mês": ["Remunerações = nº × bruto × meses (× meses de atividade ÷ 12 no ano 0); sobre elas calculam-se TSU e seguro.", "{dr:Remunerações}, {dr:Encargos sociais (TSU) e seguro AT}"],
+    "Meses": ["Multiplica o salário anual; também divide a Segurança Social mensal a pagar ao Estado no fim do ano.", "{dr:Remunerações}, {balanco:Estado e outros entes públicos}"],
+    "Nº por ano": ["Multiplica as remunerações de cada ano.", "{dr:Remunerações}"],
+    "Outros gastos com pessoal": ["Soma diretamente aos gastos com pessoal; tem IVA e entra em fornecedores a pagar.", "{dr:Outros gastos com pessoal (formação, etc.)}"],
+    "Total gastos com pessoal": ["Linha de gastos com pessoal → EBITDA; conta como custo fixo no ponto crítico.", "{dr:Gastos com o pessoal}, {racios:Custos fixos}"]
+  },
+  "Fiscalidade, encargos e prazos": {
+    "Taxa de IRC": ["IRC = (resultado antes de impostos − prejuízos dedutíveis) × taxa; também no imposto sobre o EBIT do FCFF e no custo da dívida do WACC.", "{dr:IRC}, {avaliacao:− Imposto sobre o EBIT}"],
+    "Derrama municipal": ["Derrama = resultado antes de impostos positivo × taxa; também no imposto sobre o EBIT do FCFF.", "{dr:Derrama municipal}"],
+    "TSU entidade empregadora": ["TSU = remunerações × taxa → gastos com pessoal; e Segurança Social a pagar no fim do ano.", "{dr:Encargos sociais (TSU) e seguro AT}, {balanco:Estado e outros entes públicos}"],
+    "TSU trabalhador": ["Não é gasto; só aumenta a Segurança Social a pagar ao Estado no fim do ano (fundo de maneio).", "{balanco:Estado e outros entes públicos}, {tesouraria:Estado (IVA, Segurança Social, IRC a pagar)}"],
+    "Seguro de acidentes de trabalho": ["Seguro = remunerações × taxa → gastos com pessoal.", "{dr:Encargos sociais (TSU) e seguro AT}"],
+    "IVA nas vendas / compras": ["Clientes e fornecedores são calculados com IVA; IVA a entregar = IVA das vendas − IVA das compras (um mês).", "{balanco:Clientes}, {balanco:Fornecedores}, {balanco:Estado e outros entes públicos}"],
+    "Prazo médio de recebimento": ["Clientes = vendas com IVA × prazo ÷ dias de atividade → fundo de maneio → caixa e FCFF.", "{balanco:Clientes}, {tesouraria:− Variação do fundo de maneio}"],
+    "Prazo médio de pagamento": ["Fornecedores = (FSE + outros gastos com pessoal) com IVA × prazo ÷ dias de atividade.", "{balanco:Fornecedores}, {tesouraria:Fundo de maneio}"],
+    "Reserva legal": ["Do resultado do ano anterior, esta parte vai para reservas; não sai da empresa.", "{balanco:Reservas legais}"],
+    "Dividendos": ["Do resultado do ano anterior, esta parte é paga aos sócios: reduz a caixa e o capital próprio.", "{tesouraria:− Dividendos}, {balanco:Resultados transitados}"]
+  },
+  "Investimento em ativos fixos": {
+    "Ativo": ["Só o nome.", "{balanco:Ativos fixos líquidos}"],
+    "Ano": ["Ano em que o valor sai da caixa e começa a ser amortizado.", "{tesouraria:− Investimento em ativos fixos}"],
+    "Valor (€)": ["Saída de caixa (investimento), CAPEX do FCFF, ativos fixos no balanço e base das amortizações.", "{tesouraria:− Investimento em ativos fixos}, {avaliacao:− Investimento (CAPEX)}, {balanco:Ativos fixos líquidos}"],
+    "Vida útil (anos)": ["Amortização anual = valor ÷ vida útil → EBIT, IRC; reduz os ativos fixos líquidos.", "{dr:Depreciações e amortizações}, {balanco:Ativos fixos líquidos}"]
+  },
+  "Financiamento": {
+    "Capital social (ano 0)": ["Entrada de caixa no ano 0 e capital próprio; define o peso do capital próprio no WACC.", "{tesouraria:+ Capital e prestações suplementares}, {balanco:Capital social e prestações suplementares}, {avaliacao:WACC}"],
+    "Prestações suplementares": ["Entradas de caixa e de capital próprio nos anos indicados.", "{tesouraria:+ Capital e prestações suplementares}"],
+    "Empréstimo": ["Só o nome.", "{balanco:Financiamentos obtidos (médio/longo prazo)}"],
+    "Ano / Montante": ["Entrada de caixa nesse ano e dívida no balanço; os empréstimos do ano 0 entram nos pesos do WACC.", "{tesouraria:+ Empréstimos obtidos}, {balanco:Financiamentos obtidos (médio/longo prazo)}"],
+    "Taxa (%)": ["Juros = capital em dívida × taxa → resultado antes de impostos; também o custo da dívida no WACC.", "{dr:Juros e gastos suportados}, {avaliacao:WACC}"],
+    "Prazo total (anos)": ["Define o número de prestações de capital e quando a dívida acaba.", "{tesouraria:− Reembolso de empréstimos}"],
+    "Carência (anos)": ["Anos sem reembolso de capital (só juros); depois, prestações iguais até ao fim do prazo.", "{tesouraria:− Reembolso de empréstimos}, {balanco:Financiamentos obtidos (médio/longo prazo)}"]
+  },
+  "Tesouraria": {
+    "Caixa mínima de segurança": ["Se a caixa ficasse abaixo deste valor, o modelo pede crédito de curto prazo pela diferença.", "{tesouraria:+ Financiamento de curto prazo}, {resumo:Caixa mínima no período}"],
+    "Taxa do financiamento de curto prazo": ["Juros no ano seguinte = crédito de curto prazo × taxa.", "{dr:Juros e gastos suportados}"],
+    "Aplicar excedentes acima de": ["Juros obtidos = (caixa do ano anterior − este valor) × taxa das aplicações, se positivo.", "{dr:Juros e rendimentos obtidos}"],
+    "Taxa das aplicações": ["Rendimento dos excedentes de caixa.", "{dr:Juros e rendimentos obtidos}"]
+  },
+  "Custo do capital": {
+    "Taxa sem risco (Rf)": ["Custo do capital próprio = Rf + beta × (Rm − Rf) + prémio → WACC → VAL.", "{avaliacao:Custo do capital próprio}, {avaliacao:Fator de atualização}"],
+    "Beta": ["Multiplica o prémio de risco de mercado (Rm − Rf) no custo do capital próprio.", "{avaliacao:Custo do capital próprio}"],
+    "Rendibilidade do mercado (Rm)": ["Rm − Rf é o prémio de risco de mercado no custo do capital próprio.", "{avaliacao:Custo do capital próprio}"],
+    "Prémio adicional": ["Soma-se ao custo do capital próprio.", "{avaliacao:Custo do capital próprio}, {avaliacao:VAL c/ valor residual}"],
+    "Crescimento na perpetuidade (g)": ["Valor da perpetuidade = FCFF do último ano × (1 + g) ÷ (WACC − g).", "{avaliacao:Perpetuidade}, {avaliacao:VAL c/ perpetuidade}"]
+  },
+  "Demonstração de Resultados": {
+    "Vendas e serviços prestados": ["Base do EBITDA, das margens, do ponto crítico e de clientes/IVA no balanço.", "{racios:Margem EBITDA}, {balanco:Clientes}"],
+    "Fornecimentos e serviços externos": ["Reduz o EBITDA; com IVA, define fornecedores a pagar.", "{balanco:Fornecedores}"],
+    "Gastos com o pessoal": ["Reduz o EBITDA; conta como custo fixo.", "{racios:Custos fixos}"],
+    "EBITDA": ["Base do EBIT e da margem EBITDA.", "{racios:Margem EBITDA}"],
+    "Depreciações e amortizações": ["Reduzem o EBIT e o imposto, mas somam-se de volta na tesouraria e no FCFF.", "{tesouraria:+ Depreciações e amortizações}, {avaliacao:+ Depreciações e amortizações}"],
+    "EBIT": ["Base do FCFF, do ROA e da cobertura de juros.", "{avaliacao:EBIT}, {racios:Rendibilidade do ativo (EBIT / ativo)}"],
+    "Juros e rendimentos obtidos": ["Aumentam o resultado antes de impostos.", "{dr:Resultado antes de impostos}"],
+    "Juros e gastos suportados": ["Reduzem o resultado antes de impostos; contam como custo fixo e na cobertura de juros.", "{racios:Cobertura de juros (EBIT / juros)}"],
+    "Resultado antes de impostos": ["Base do IRC e da derrama; se negativo, acumula prejuízos fiscais.", "{dr:Prejuízos fiscais por deduzir (fim do ano)}"],
+    "IRC": ["Reduz o resultado; fica a pagar ao Estado no fim do ano.", "{balanco:Estado e outros entes públicos}"],
+    "Derrama municipal": ["Reduz o resultado; fica a pagar ao Estado no fim do ano.", "{balanco:Estado e outros entes públicos}"],
+    "Resultado líquido do período": ["Entra no capital próprio, na tesouraria (início do fluxo operacional) e no ROE; no ano seguinte é aplicado em reservas, dividendos e transitados.", "{balanco:Resultado líquido do período}, {tesouraria:Resultado líquido}, {racios:Rendibilidade do capital próprio (ROE)}"],
+    "Prejuízos fiscais por deduzir": ["Reduzem o IRC dos anos seguintes (até 65% do lucro de cada ano).", "{dr:IRC}"]
+  },
+  "Balanço previsional": {
+    "Ativos fixos líquidos": ["Entram no total do ativo e no valor residual da avaliação.", "{avaliacao:Valor residual (ativos fixos + fundo de maneio no último ano)}"],
+    "Clientes": ["Parte do fundo de maneio; a sua variação reduz a caixa e o FCFF.", "{tesouraria:Clientes}, {racios:Liquidez geral}"],
+    "Caixa e depósitos bancários": ["Vem do mapa de tesouraria; entra na liquidez geral e nos juros obtidos do ano seguinte.", "{tesouraria:Caixa no fim do ano}, {racios:Liquidez geral}"],
+    "Capital social e prestações suplementares": ["Parte do capital próprio.", "{racios:Autonomia financeira}"],
+    "Reservas legais": ["Parte do capital próprio.", "{balanco:Total do capital próprio}"],
+    "Resultados transitados": ["Parte do capital próprio.", "{balanco:Total do capital próprio}"],
+    "Resultado líquido do período": ["Vem da Demonstração de Resultados.", "{dr:Resultado líquido do período}"],
+    "Financiamentos obtidos (médio/longo prazo)": ["Parte do passivo; base dos juros do ano seguinte.", "{dr:Juros e gastos suportados}, {racios:Endividamento}"],
+    "Financiamentos de curto prazo": ["Passivo corrente; reembolsado e com juros no ano seguinte.", "{tesouraria:− Reembolso do curto prazo do ano anterior}, {racios:Liquidez geral}"],
+    "Fornecedores": ["Passivo corrente e parte do fundo de maneio.", "{tesouraria:Fornecedores}"],
+    "Estado e outros entes públicos": ["Passivo corrente e parte do fundo de maneio (o IRC é pago no ano seguinte).", "{tesouraria:Estado (IVA, Segurança Social, IRC a pagar)}"],
+    "Verificação": ["Controlo: confirma que todos os mapas são coerentes entre si.", "{resumo:Síntese}"]
+  },
+  "Mapa de tesouraria": {
+    "Caixa no início do ano": ["É a caixa no fim do ano anterior; os excedentes acima do limiar geram juros obtidos.", "{dr:Juros e rendimentos obtidos}"],
+    "Resultado líquido": ["Vem da Demonstração de Resultados.", "{dr:Resultado líquido do período}"],
+    "+ Depreciações e amortizações": ["Vêm da Demonstração de Resultados.", "{dr:Depreciações e amortizações}"],
+    "− Variação do fundo de maneio": ["Fundo de maneio deste ano − do ano anterior (clientes − fornecedores − Estado).", "{balanco:Clientes}, {balanco:Fornecedores}"],
+    "Fluxo operacional": ["Soma das três linhas anteriores.", "{tesouraria:Caixa no fim do ano}"],
+    "Investimento em ativos fixos": ["Vem de Pressupostos › CAPEX.", "{pressupostos:Investimento em ativos fixos (CAPEX)}"],
+    "Capital e prestações suplementares": ["Vem de Pressupostos › Financiamento.", "{pressupostos:Financiamento}"],
+    "Empréstimos obtidos / reembolso": ["Vem do plano de cada empréstimo (montante, prazo, carência).", "{balanco:Financiamentos obtidos (médio/longo prazo)}"],
+    "Financiamento de curto prazo": ["Calculado para repor a caixa mínima de segurança.", "{balanco:Financiamentos de curto prazo}"],
+    "Dividendos": ["% de dividendos × resultado do ano anterior.", "{balanco:Resultados transitados}"],
+    "Caixa no fim do ano": ["Passa para o balanço e para o ano seguinte; o menor valor é a caixa mínima do resumo.", "{balanco:Caixa e depósitos bancários}, {resumo:Caixa mínima no período}"],
+    "Fundo de maneio": ["A sua variação entra no fluxo operacional; a parte operacional entra no FCFF e no valor residual.", "{avaliacao:− Variação do fundo de maneio operacional}"]
+  },
+  "kpis-avaliacao": {
+    "Custo do capital próprio": ["Rf + beta × (Rm − Rf) + prémio adicional + prémio do simulador (Pressupostos › Custo do capital).", "{pressupostos:Custo do capital}"],
+    "WACC": ["Média ponderada do custo do capital próprio e do custo da dívida após impostos, com pesos do capital e empréstimos do ano 0.", "{avaliacao:Fator de atualização}"],
+    "VAL c/ valor residual": ["Σ FCFF × fator de atualização + valor residual descontado.", "{avaliacao:Fluxo descontado acumulado (c/ valor residual)}"],
+    "VAL c/ perpetuidade": ["Σ FCFF × fator de atualização + perpetuidade descontada.", "{avaliacao:Fluxo descontado acumulado (c/ perpetuidade)}"]
+  },
+  "Free cash flow": {
+    "EBIT": ["Vem da Demonstração de Resultados.", "{dr:EBIT (resultado operacional)}"],
+    "− Imposto sobre o EBIT": ["EBIT × (taxa de IRC + derrama), se positivo.", "{pressupostos:Fiscalidade, encargos e prazos}"],
+    "+ Depreciações e amortizações": ["Vêm da Demonstração de Resultados.", "{dr:Depreciações e amortizações}"],
+    "− Variação do fundo de maneio operacional": ["Variação de clientes − fornecedores − IVA e Segurança Social a pagar (sem o IRC).", "{balanco:Clientes}"],
+    "− Investimento (CAPEX)": ["Vem de Pressupostos › CAPEX.", "{tesouraria:− Investimento em ativos fixos}"],
+    "Free cash flow": ["Base do VAL, da TIR e do payback.", "{avaliacao:VAL c/ valor residual}"],
+    "Valor residual / Perpetuidade": ["Somados ao fluxo do último ano antes de descontar.", "{avaliacao:VAL c/ valor residual}, {avaliacao:VAL c/ perpetuidade}"],
+    "Fator de atualização": ["Depende do WACC; multiplica cada fluxo.", "{avaliacao:WACC}"],
+    "Fluxo descontado acumulado": ["O último valor é o VAL; o momento em que passa a positivo dá o payback.", "{resumo:VAL (valor residual)}"]
+  },
+  "Ponto crítico": {
+    "Custos fixos": ["FSE marcados como fixos + pessoal + amortizações + juros suportados.", "{pressupostos:Fornecimentos e serviços externos (FSE)}"],
+    "Custos variáveis": ["FSE não marcados como fixos.", "{pressupostos:Fornecimentos e serviços externos (FSE)}"],
+    "Ponto crítico de vendas": ["Usado na margem de segurança e no indicador do resumo.", "{resumo:Ponto crítico ano 1}"],
+    "Ponto crítico em quantidade": ["Ponto crítico ÷ preço médio (vendas ÷ quantidades).", "{pressupostos:Vendas e serviços prestados}"],
+    "Margem de segurança": ["(Vendas − ponto crítico) ÷ vendas.", "{racios:Ponto crítico de vendas (€)}"]
+  },
+  "Rácios": {
+    "Margem EBITDA / operacional / líquida": ["EBITDA, EBIT e resultado líquido da Demonstração de Resultados ÷ vendas.", "{dr:EBITDA}"],
+    "Rendibilidade do ativo": ["EBIT ÷ total do ativo do balanço.", "{balanco:Total do ativo}"],
+    "ROE": ["Resultado líquido ÷ total do capital próprio.", "{balanco:Total do capital próprio}"],
+    "Rotação do ativo": ["Vendas ÷ total do ativo.", "{balanco:Total do ativo}"],
+    "Liquidez geral": ["(Clientes + caixa) ÷ (fornecedores + Estado + crédito de curto prazo).", "{balanco:Clientes}"],
+    "Autonomia financeira": ["Total do capital próprio ÷ total do ativo.", "{balanco:Total do capital próprio}"],
+    "Solvabilidade": ["Total do capital próprio ÷ total do passivo.", "{balanco:Total do passivo}"],
+    "Endividamento": ["Total do passivo ÷ total do ativo.", "{balanco:Total do passivo}"],
+    "Cobertura de juros": ["EBIT ÷ juros suportados.", "{dr:Juros e gastos suportados}"]
+  },
+  "Procurar objetivo": {
+    "Indicador": ["O cálculo repete o plano completo até este indicador atingir o valor-alvo.", "{analise:Procurar objetivo}"],
+    "Ano": ["Só para indicadores anuais (resultado, EBITDA, caixa, margem de segurança).", "{analise:Procurar objetivo}"],
+    "Valor-alvo": ["O valor a atingir.", "{analise:Procurar objetivo}"],
+    "Variável a ajustar": ["Aplica-se como um ajuste do simulador (não altera os pressupostos até carregar em \"Aplicar no simulador\").", "{resumo:Simulador}"],
+    "Resultado": ["\"Aplicar no simulador\" coloca a variação no slider correspondente.", "{resumo:Simulador}"]
+  },
+  "Sensibilidade: volume": {
+    "Linhas (preço)": ["Somam-se ao ajuste de preço do simulador.", "{resumo:Simulador}"],
+    "Colunas (volume)": ["Somam-se ao ajuste de volume do simulador.", "{resumo:Simulador}"],
+    "Células": ["Cada célula recalcula todos os mapas; clicar aplica a combinação no simulador.", "{resumo:Simulador}"],
+    "Célula central": ["Igual aos valores atuais do plano.", "{resumo:VAL (valor residual)}"]
+  },
+  "Que variável pesa mais": {
+    "Barra à esquerda / direita": ["Diferença do indicador escolhido na grelha acima, recalculando o plano com cada variável a ±10%.", "{analise:Sensibilidade: volume × preço}"],
+    "Ordem": ["Ordenadas pela amplitude total (subida − descida).", "{analise:Que variável pesa mais?}"]
+  },
+  "Cenários": {
+    "Nome do cenário": ["Só identificação.", "{analise:Cenários}"],
+    "Guardar plano atual como cenário": ["Copia todos os pressupostos e ajustes; os indicadores de cada cenário são recalculados sempre que a tabela aparece.", "{analise:Cenários}"],
+    "Colunas da tabela": ["Mesmos cálculos que o Resumo e a Avaliação, aplicados a cada cenário.", "{resumo:Síntese}"],
+    "Carregar / Atualizar / ×": ["Carregar substitui os Pressupostos (pode anular com ↶).", "{pressupostos:Identificação e calendário}"]
+  },
+  "Simulação de Monte Carlo": {
+    "Mínimo (%)": ["Em cada simulação sorteia-se um valor entre mínimo e máximo, aplicado como ajuste do simulador à variável.", "{montecarlo:Distribuição}"],
+    "Mais provável (%)": ["É o pico da distribuição triangular: os sorteios concentram-se à volta deste valor.", "{montecarlo:Distribuição}"],
+    "Máximo (%)": ["Limite superior do sorteio.", "{montecarlo:Distribuição}"],
+    "Volatilidade anual (σ, %)": ["Em cada ano soma-se uma variação aleatória normal com este desvio-padrão, só a essa variável.", "{montecarlo:Intervalos ao longo do tempo}"],
+    "Nº de simulações": ["Número de vezes que o plano completo é recalculado.", "{montecarlo:Distribuição}"],
+    "Semente aleatória": ["Inicia o gerador de números aleatórios; não altera os pressupostos.", "{montecarlo:Distribuição}"]
+  },
+  "kpis-montecarlo": {
+    "Probabilidade de VAL positivo": ["Conta as simulações com VAL (valor residual) > 0.", "{montecarlo:Distribuição}"],
+    "VAL esperado (média)": ["Média e percentis do VAL de todas as simulações.", "{montecarlo:Distribuição}"],
+    "Prejuízo no 1.º ano": ["Conta as simulações com resultado líquido do ano 1 < 0.", "{montecarlo:Intervalos ao longo do tempo}"],
+    "Precisa de crédito de curto prazo": ["Conta as simulações em que o mapa de tesouraria precisaria de financiamento de curto prazo.", "{tesouraria:+ Financiamento de curto prazo}"],
+    "Prejuízo acumulado no período": ["Conta as simulações em que a soma dos resultados líquidos é negativa.", "{montecarlo:Distribuição}"]
+  },
+  "Distribuição": {
+    "Barras": ["Construídas a partir do indicador escolhido em todas as simulações.", "{montecarlo:Distribuição}"],
+    "Curva verde/laranja": ["Percentagem acumulada das simulações, ordenadas do menor para o maior valor.", "{montecarlo:Distribuição}"],
+    "P5 / Mediana / P95": ["Percentis calculados sobre todas as simulações.", "{montecarlo:Intervalos ao longo do tempo}"],
+    "Média": ["Soma dos valores ÷ nº de simulações.", "{montecarlo:Distribuição}"]
+  },
+  "Intervalos ao longo do tempo": {
+    "Faixa clara (P5–P95)": ["Percentis de cada ano, sobre todas as simulações.", "{montecarlo:Intervalos ao longo do tempo}"],
+    "Faixa escura (P25–P75)": ["Percentis de cada ano.", "{montecarlo:Intervalos ao longo do tempo}"],
+    "Mediana": ["Percentil 50 de cada ano.", "{montecarlo:Intervalos ao longo do tempo}"],
+    "Plano determinístico": ["Os valores do plano sem incerteza.", "{dr:Resultado líquido do período}, {tesouraria:Caixa no fim do ano}"],
+    "Tabela": ["Os percentis do gráfico em números.", "{montecarlo:Intervalos ao longo do tempo}"]
+  },
+  "Que incerteza mais pesa": {
+    "Correlação": ["Correlação de Pearson entre o valor sorteado de cada variável e o indicador escolhido no histograma.", "{montecarlo:Distribuição}"],
+    "Sinal": ["Indica a direção da relação.", "{montecarlo:Que incerteza mais pesa no resultado?}"],
+    "Descarregar as simulações": ["Exporta os valores sorteados e os resultados de cada simulação.", "{montecarlo:Simulação de Monte Carlo}"]
+  }
+};
+const TAB_NOMES = Object.fromEntries(TABS);
+function ligacoes(txt){
+  return esc(txt).replace(/\{(\w+):([^}]+)\}/g, (_, tab, alvo) =>
+    `<button class="link irpara" data-ir="${tab}" data-alvo="${alvo.replace(/"/g,"&quot;")}" title="Abrir ${TAB_NOMES[tab]||tab}">${TAB_NOMES[tab]||tab} › ${alvo}</button>`);
+}
+// abre o separador e destaca a linha / caixa / indicador indicado
+function irPara_(tab, alvo){
+  if (tabAtual !== tab) mostrar(tab);
+  const sec = $("t-" + tab), norm = s => s.replace(/\s+/g," ").trim();
+  const a = norm(alvo);
+  let el = [...sec.querySelectorAll("td.lbl, td:first-child, th:first-child")].find(td => norm(td.textContent) === a)
+        || [...sec.querySelectorAll("td.lbl, td:first-child")].find(td => norm(td.textContent).startsWith(a));
+  if (el) el = el.closest("tr");
+  if (!el){ const k = [...sec.querySelectorAll(".kpi .l")].find(l => norm(l.textContent).startsWith(a)); if (k) el = k.closest(".kpi"); }
+  if (!el){ const h = [...sec.querySelectorAll(".card > h2")].find(h => norm(h.textContent).startsWith(a)); if (h) el = h.closest(".card"); }
+  if (!el){ const lab = [...sec.querySelectorAll("label.f")].find(l => norm(l.textContent).startsWith(a)); if (lab) el = lab; }
+  if (!el) return;
+  el.scrollIntoView({behavior:"smooth", block:"center"});
+  el.classList.remove("realce"); void el.offsetWidth; el.classList.add("realce");
+  setTimeout(() => el.classList.remove("realce"), 2600);
+}
+
 function painelCampos(chave){
   const lista = CAMPOS[chave]; if (!lista) return null;
   const id = "c:" + chave, aberta = !!ajudaAberta[id];
   const d = document.createElement("details");
   d.className = "ajuda-sub no-print"; d.dataset.ajuda = id; if (aberta) d.open = true;
   d.innerHTML = `<summary><span class="ajuda-sub-i">i</span>${chave.startsWith("kpis-") ? "O que significa cada indicador" : "O que significa cada campo"}</summary>
-    <dl>${lista.map(([t, e]) => `<dt>${t}</dt><dd>${e}</dd>`).join("")}</dl>`;
+    <dl>${lista.map(([t, e]) => { const u = (USOS[chave] || {})[t];
+      return `<dt>${t}</dt><dd>${e}${u ? `<div class="uso"><span class="uso-l">Entra no cálculo de:</span> ${esc(u[0])}</div><div class="uso"><span class="uso-l">Ver o impacto em:</span> ${ligacoes(u[1])}</div>` : ""}</dd>`; }).join("")}</dl>`;
   return d;
 }
 function decorarCampos(raiz){
@@ -1569,6 +1831,7 @@ function init(){
   document.addEventListener("toggle", e => { const d = e.target; if (!d.dataset || !d.dataset.ajuda) return;
     ajudaAberta[d.dataset.ajuda] = d.open; const t = d.querySelector(".ajuda-toggle"); if (t) t.textContent = d.open ? "Esconder" : "Mostrar"; }, true);
   $("btnAjuda").onclick = () => { aplicarAjudaVisivel(!ajudaVisivel); if (!ajudaVisivel) document.querySelectorAll("details.ajuda, details.ajuda-sub").forEach(d => d.remove()); renderAnalise.sujo = true; if (ajudaVisivel) Object.keys(AJUDA).forEach(k => ajudaAberta[k] = true); tudo(); if (tabAtual === "montecarlo") renderMonteCarlo(); toast(ajudaVisivel ? "Ajudas visíveis" : "Ajudas escondidas"); };
+  document.addEventListener("click", e => { const b = e.target.closest(".irpara"); if (b){ e.preventDefault(); irPara_(b.dataset.ir, b.dataset.alvo); } });
   $("btnTema").onclick = () => { aplicarTema(tema === "mindful" ? "classico" : "mindful", true); toast("Estilo " + PALETAS[tema].nome); };
   $("btnUndo").onclick = () => irPara(-1);
   $("btnRedo").onclick = () => irPara(1);

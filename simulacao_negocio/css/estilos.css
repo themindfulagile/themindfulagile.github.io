@@ -168,6 +168,14 @@ details.ajuda-sub dl{display:grid;grid-template-columns:minmax(170px,240px) 1fr;
 details.ajuda-sub dt{font-weight:600;font-size:12.5px;color:var(--navy)}
 details.ajuda-sub dd{margin:0;font-size:12.5px;line-height:1.5;color:var(--ink)}
 details.ajuda-kpis{background:var(--panel)}
+details.ajuda-sub .uso{margin-top:4px;font-size:12px;color:var(--muted);line-height:1.5}
+details.ajuda-sub .uso-l{font-weight:600;color:var(--teal-ink);margin-right:2px}
+details.ajuda-sub dl{row-gap:10px}
+button.irpara{padding:0 2px;font-size:12px;text-decoration:underline;text-decoration-color:rgba(0,134,167,.35);text-underline-offset:2px}
+.realce,.realce td{animation:realce 2.6s ease}
+@keyframes realce{0%,40%{background:rgba(108,196,23,.28);box-shadow:inset 0 0 0 2px var(--lime)}100%{background:transparent;box-shadow:none}}
+[data-theme="classico"] .realce,[data-theme="classico"] .realce td{animation-name:realceC}
+@keyframes realceC{0%,40%{background:#f6e7c8}100%{background:transparent}}
 @media (max-width:700px){ details.ajuda-sub dl{grid-template-columns:1fr} details.ajuda-sub dd{margin-bottom:6px} }
 [data-theme="classico"] details.ajuda-sub{border-color:#d7e6de;background:#fbfcfa}
 [data-theme="classico"] details.ajuda-sub summary:hover{background:#f1f6f3}
