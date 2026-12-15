@@ -220,6 +220,30 @@
     .prob-card h3 { font-size:1.05rem; font-weight:700; margin-bottom:10px; }
     .prob-card p  { color:var(--gray); font-size:.9rem; line-height:1.6; }
 
+    /* ── TALK CARD (replaces embedded video) ── */
+    .talk {
+      margin-top:48px; display:grid; grid-template-columns:1.4fr 1fr; gap:40px; align-items:center;
+      background:linear-gradient(135deg, rgba(0,212,255,0.07), rgba(168,224,64,0.05));
+      border:1px solid rgba(0,212,255,0.25); border-radius:10px; padding:44px 48px;
+      position:relative; overflow:hidden;
+    }
+    .talk::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; background:linear-gradient(90deg,var(--cyan),var(--lime)); }
+    .talk-eyebrow { display:inline-flex; align-items:center; gap:8px; font-size:.75rem; letter-spacing:2px; text-transform:uppercase; font-weight:700; color:var(--cyan); margin-bottom:14px; }
+    .talk-eyebrow i { font-size:1.1rem; color:var(--lime); }
+    .talk h3 { font-size:clamp(1.4rem,2.6vw,1.9rem); font-weight:900; line-height:1.2; margin-bottom:16px; }
+    .talk h3 span { color:var(--lime); }
+    .talk-text { color:var(--gray2); font-size:.98rem; line-height:1.75; margin-bottom:18px; }
+    .talk-close { color:var(--white); font-weight:600; font-size:.98rem; margin-bottom:28px; }
+    .talk-btns { display:flex; gap:14px; flex-wrap:wrap; }
+    .talk-btns .btn-primary, .talk-btns .btn-outline { padding:12px 26px; font-size:.92rem; display:inline-flex; align-items:center; gap:8px; }
+    .talk-stats { display:flex; flex-direction:column; gap:14px; }
+    .talk-stat { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:18px 22px; }
+    .talk-stat b {
+      display:block; font-size:1.9rem; font-weight:900; line-height:1.1;
+      background:linear-gradient(90deg,var(--cyan),var(--lime)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+    }
+    .talk-stat span { color:var(--gray); font-size:.85rem; }
+
     /* ── PACKAGES ── */
     .packages-grid {
       display:grid; grid-template-columns:repeat(3,1fr); gap:28px; margin-top:64px;
@@ -375,6 +399,7 @@
       .hero-inner { grid-template-columns:1fr; }
       .hero-logo-wrap { display:none; }
       .stats { grid-template-columns:repeat(2,1fr); padding:32px 24px; }
+      .talk { grid-template-columns:1fr; padding:32px 24px; gap:28px; }
       .problems-grid,
       .packages-grid,
       .testimonials-grid,
@@ -515,11 +540,23 @@
   <div class="section-tag">Para Quem É</div>
   <h2 class="section-title">As suas equipas são capazes.<br>O <span class="accent">sistema</span> está a travá-las.</h2>
   <p class="section-sub">Trabalho com organizações que enfrentam estes desafios — e transformo-os em resultados de negócio mensuráveis.</p>
-    <br/>
-    <div style="text-align:center;">
-        <iframe width="560" height="315" src="https://www.youtube.com/embed/oHDq1PcYkT4?si=LlLraCv7fSu1UHX2" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+  <div class="talk">
+    <div>
+      <div class="talk-eyebrow"><i class="ti ti-brand-youtube"></i>TED Talk · Atul Gawande · 17 min (em inglês)</div>
+      <h3>Até os melhores profissionais<br><span>deixam de melhorar sozinhos.</span></h3>
+      <p class="talk-text">O cirurgião Atul Gawande viu os seus resultados melhorarem durante cinco anos e depois estagnarem. Convidou então um antigo professor, já reformado, para o observar no bloco operatório. Depois de páginas de pequenas observações, a taxa de complicações voltou a descer. A sua equipa levou depois o coaching a 120 centros de parto na Índia, e as práticas que salvam mães e bebés mais do que duplicaram.</p>
+      <p class="talk-close">Um coach vê o que já não consegue ver sozinho. É esse o papel que assumimos junto das suas equipas.</p>
+      <div class="talk-btns">
+        <a href="https://www.youtube.com/watch?v=oHDq1PcYkT4" class="btn-primary" target="_blank" rel="noopener"><i class="ti ti-player-play"></i>Ver a Palestra no YouTube</a>
+        <a href="#packages" class="btn-outline">Ver Como Fazemos Coaching</a>
+      </div>
     </div>
-    <p class="section-sub"></p>
+    <div class="talk-stats">
+        <div class="talk-stat"><b>5 anos</b><span>até os resultados estagnarem</span></div>
+        <div class="talk-stat"><b>⅓ → ⅔+</b><span>das práticas essenciais cumpridas, com coaching</span></div>
+        <div class="talk-stat"><b>160.000</b><span>partos acompanhados no estudo</span></div>
+    </div>
+  </div>
 
   <div class="problems-grid">
     <div class="prob-card">
