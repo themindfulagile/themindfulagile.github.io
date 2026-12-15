@@ -291,6 +291,44 @@
       color:var(--lime); padding:4px 12px; border-radius:3px; font-size:.78rem; font-weight:600;
     }
 
+    /* ── OFFER (Training & Consulting) ── */
+    .offer-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:28px; margin-top:64px; }
+    .offer-grid .pkg { padding:40px 36px; }
+    .offer-grid .pkg:hover { transform:none; }
+    .offer-for { color:var(--gray); font-size:.85rem; margin-bottom:24px; }
+    .offer-for b { color:var(--gray2); font-weight:600; }
+    .offer-entry {
+      background:rgba(168,224,64,0.08); border:1px solid rgba(168,224,64,0.3);
+      border-radius:6px; padding:14px 18px; margin-bottom:28px; font-size:.9rem; color:var(--gray2);
+    }
+    .offer-entry span { display:block; color:var(--lime); font-size:.72rem; font-weight:800; letter-spacing:2px; text-transform:uppercase; margin-bottom:4px; }
+    .offer-block { margin-bottom:24px; }
+    .offer-block h4 { font-size:.95rem; font-weight:800; color:var(--white); margin-bottom:2px; }
+    .offer-block .ob-meta { color:var(--cyan); font-size:.78rem; letter-spacing:.5px; margin-bottom:8px; }
+    .offer-block ul { list-style:none; }
+    .offer-block li {
+      padding:6px 0; font-size:.88rem; color:var(--gray2);
+      display:flex; align-items:flex-start; gap:10px; border-bottom:1px solid rgba(255,255,255,0.05);
+    }
+    .offer-block li::before { content:'✦'; color:var(--cyan); font-size:.7rem; margin-top:4px; flex-shrink:0; }
+    .offer-block li em { color:var(--gray); font-style:normal; font-size:.8rem; margin-left:auto; padding-left:12px; white-space:nowrap; }
+    .offer-note { color:var(--gray); font-size:.8rem; font-style:italic; margin:4px 0 28px; flex:1; }
+    .entry-title { font-size:1.2rem; font-weight:800; margin:56px 0 24px; color:var(--gray2); }
+    .entry-title span { color:var(--cyan); }
+    .entry-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
+    .entry-card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:22px 24px; }
+    .entry-card i { font-size:1.6rem; display:block; margin-bottom:10px; }
+    .entry-card h4 { color:var(--white); font-size:.95rem; font-weight:700; margin-bottom:6px; }
+    .entry-card p { color:var(--gray); font-size:.84rem; line-height:1.55; }
+    .offer-terms {
+      margin-top:32px; padding:28px 36px; border-radius:10px;
+      background:linear-gradient(135deg, rgba(0,212,255,0.07), rgba(168,224,64,0.05));
+      border:1px solid rgba(0,212,255,0.25);
+      display:grid; grid-template-columns:repeat(3,1fr); gap:28px;
+    }
+    .offer-terms h4 { color:var(--lime); font-size:.78rem; letter-spacing:2px; text-transform:uppercase; font-weight:800; margin-bottom:6px; }
+    .offer-terms p { color:var(--gray2); font-size:.88rem; line-height:1.6; }
+
     /* ── PROCESS ── */
     .process { background:var(--navy2); }
     .process-steps {
@@ -381,6 +419,13 @@
       .process-steps { grid-template-columns:1fr; }
       .process-steps::before { display:none; }
       .enterprise-row { grid-template-columns:1fr; }
+      .offer-grid, .offer-terms { grid-template-columns:1fr; }
+      .entry-grid { grid-template-columns:repeat(2,1fr); }
+    }
+    @media(max-width:560px){
+      .entry-grid { grid-template-columns:1fr; }
+      .offer-grid .pkg { padding:32px 22px; }
+      .offer-block li em { display:none; }
     }
   </style>
 
@@ -447,7 +492,7 @@
     Mindful<span>Agile</span>
   </a>
   <div class="nav-links">
-    <a href="#packages">Pacotes</a>
+    <a href="#packages">Serviços</a>
     <a href="#process">Como Funciona</a>
     <a href="#industries">Setores</a>
     <a href="#contact">Contacto</a>
@@ -480,7 +525,7 @@
         <span class="pill">MELHORAR CONTINUAMENTE</span>
       </div>
       <div class="hero-btns">
-        <a href="#packages" class="btn-primary">Explorar Pacotes</a>
+        <a href="#packages" class="btn-primary">Explorar Serviços</a>
         <a href="#contact"  class="btn-outline">Marcar Chamada Gratuita</a>
       </div>
     </div><!-- /hero-content -->
@@ -555,133 +600,123 @@
   </div>
 </section>
 
-<!-- ── PACKAGES ──────────────────────────────────────────────────── -->
+<!-- ── OFFER: TRAINING & CONSULTING ─────────────────────────────── -->
 <section id="packages">
-  <div class="section-tag">Pacotes de Serviços</div>
-  <h2 class="section-title">Escolha o<br><span class="lime">nível de parceria certo</span></h2>
-  <p class="section-sub">Todos os projetos começam com uma conversa de descoberta gratuita para compreender o seu contexto. Os pacotes são personalizados ao seu setor, dimensão de equipa e nível de maturidade.</p>
+  <div class="section-tag">Formação e Consultoria</div>
+  <h2 class="section-title">Dois pacotes.<br><span class="lime">Entrega sénior, sempre.</span></h2>
+  <p class="section-sub">A Mindful Agile é uma consultora boutique com exatamente dois pacotes: Formação e Consultoria. Todos os projetos são entregues pelo fundador, sem passagem para equipas juniores, e começam com um diagnóstico antes de qualquer prescrição.</p>
 
-  <div class="packages-grid">
+  <div class="offer-grid">
 
-    <!-- STARTER -->
+    <!-- TRAINING -->
     <div class="pkg">
-      <i class="ti ti-plant pkg-icon" style="color:#00D4FF"></i>
-      <div class="pkg-name">FUNDAMENTOS ÁGEIS</div>
-      <div class="pkg-tagline">Coaching e formação ao nível da equipa</div>
-      <div class="pkg-price"></div>
-      <div class="pkg-price-note">por projeto · 4–6 semanas</div>
-      <hr class="pkg-divider">
-      <ul class="pkg-features">
-        <li>Workshop de fundamentos Agile/Scrum (1–2 dias)</li>
-        <li>Avaliação da equipa e baseline de maturidade</li>
-        <li>Facilitação de sprints e coaching de cerimónias (4 sprints)</li>
-        <li>Configuração de JIRA/Confluence e mapeamento de processos</li>
-        <li>Facilitação de retrospetivas de equipa</li>
-        <li>Relatório de recomendações escrito</li>
-      </ul>
-      <p class="pkg-target">Ideal para: Equipas pequenas (4–10 pessoas) a iniciar a jornada Agile ou que precisam de um reset</p>
-      <a href="#contact" class="pkg-btn pkg-btn-outline">Começar</a>
+      <i class="ti ti-school pkg-icon" style="color:#00D4FF"></i>
+      <div class="pkg-name">FORMAÇÃO</div>
+      <div class="pkg-tagline">Formação desenhada por persona, não “formação para todos”</div>
+      <p class="offer-for"><b>Para:</b> RH, gestores de departamento, Transformation Offices e PMOs</p>
+      <div class="offer-entry"><span>Comece aqui</span>Um workshop fechado de meio-dia para a sua equipa, como <b>Segurança Psicológica na Prática</b>.</div>
+        <div class="offer-block">
+          <h4>Trilha 1 · Liderança &amp; Excelência Executiva</h4>
+          <div class="ob-meta">CEOs, diretores, Engineering Managers, RH e líderes emergentes</div>
+          <ul>
+          <li>Liderança Ágil em Contextos de Incerteza<em>Meio-dia</em></li>
+          <li>Conversas Difíceis para Gestores<em>Meio-dia</em></li>
+          <li>Roadmap de Desenvolvimento de Liderança<em>Mentoria trimestral</em></li>
+          </ul>
+        </div>
+        <div class="offer-block">
+          <h4>Trilha 2 · Equipas de Alta Performance</h4>
+          <div class="ob-meta">RH, gestores de departamento, Transformation Offices e PMOs</div>
+          <ul>
+          <li>Construir Equipas de Alta Performance<em>Dia completo</em></li>
+          <li>Formação Interna de Facilitadores Ágil<em>Dia completo + certificado interno</em></li>
+          <li>Segurança Psicológica na Prática<em>Meio-dia</em></li>
+          </ul>
+        </div>
+        <div class="offer-block">
+          <h4>Trilha 3 · Transformação de Negócio &amp; Tecnologia</h4>
+          <div class="ob-meta">CIOs, CTOs, PMOs e scale-ups</div>
+          <ul>
+          <li>Governança Ágil para PMOs<em>Dia completo</em></li>
+          <li>Liderança de Transformação Digital com IA<em>Meio-dia</em></li>
+          <li>Fundamentos de Gestão de Projeto Ágil<em>Dia completo</em></li>
+          <li>Cursos certificados SAFe<em>2 dias · Facilitado por SPC</em></li>
+          </ul>
+        </div>
+      <p class="offer-note">Ministrada por formador certificado (CCP). Conceitos como a segurança psicológica são traduzidos em comportamentos concretos, e os facilitadores internos são formados para que a capacidade fique na sua empresa.</p>
+      <a href="#contact" class="pkg-btn pkg-btn-outline">Falar sobre Formação</a>
     </div>
 
-    <!-- FEATURED -->
+    <!-- CONSULTING -->
     <div class="pkg featured">
-      <div class="pkg-badge">MAIS POPULAR</div>
-      <i class="ti ti-rocket pkg-icon" style="color:#A8E040"></i>
-      <div class="pkg-name">ACELERADOR DE DESEMPENHO</div>
-      <div class="pkg-tagline">Coaching embutido para resultados mensuráveis</div>
-      <div class="pkg-price"></div>
-      <div class="pkg-price-note">por trimestre · projeto de 3 meses</div>
-      <hr class="pkg-divider">
-      <ul class="pkg-features">
-        <li class="lime">Tudo o que está incluído em Fundamentos</li>
-        <li>Agile Coach embutido (2–3 dias/semana presencial ou remoto)</li>
-        <li>Programa de melhoria de velocidade e previsibilidade</li>
-        <li>Sessões de coaching individual para líderes e Scrum Masters</li>
-        <li>Criação e alinhamento de framework de OKR/KPI</li>
-        <li>Avaliação intercalar com relatório de impacto no negócio</li>
-        <li>Coaching de comunicação e adesão de stakeholders</li>
-        <li>Facilitação de planeamento trimestral (Big Room ou ao nível da equipa)</li>
-        <li>Resumo de ROI para a liderança no final do projeto</li>
-      </ul>
-      <p class="pkg-target">Ideal para: Equipas de média dimensão (10–40 pessoas) que precisam de apoio embutido para acelerar a entrega e a qualidade</p>
+      <i class="ti ti-compass pkg-icon" style="color:#A8E040"></i>
+      <div class="pkg-name">CONSULTORIA</div>
+      <div class="pkg-tagline">Coaching que parte do que acontece nas suas equipas, não de frameworks teóricos</div>
+      <p class="offer-for"><b>Para:</b> CTOs, VPs de Engenharia, Heads of Product e CIOs</p>
+      <div class="offer-entry"><span>Comece aqui</span>O <b>Agile Readiness Assessment</b>: diagnóstico antes de qualquer prescrição.</div>
+        <div class="offer-block">
+          <h4>A · Coaching &amp; Transformação Ágil</h4>
+          <div class="ob-meta">Por dia</div>
+          <ul>
+          <li>Agile Readiness Assessment</li>
+          <li>Scrum Master as a Service</li>
+          <li>Team Coaching</li>
+          <li>Implementação SAFe</li>
+          <li>Agile Leadership Coaching</li>
+          </ul>
+        </div>
+        <div class="offer-block">
+          <h4>B · Liderança Fracionada &amp; Advisory</h4>
+          <div class="ob-meta">Retainer mensal</div>
+          <ul>
+          <li>Fractional Technical Program Manager</li>
+          <li>Fractional Agile Lead</li>
+          <li>Product Backlog &amp; Roadmap Advisory</li>
+          <li>DevOps Process Audit</li>
+          </ul>
+        </div>
+      <p class="offer-note">Liderança sénior a tempo parcial, sem o custo de uma contratação a tempo inteiro. Entrega sempre pelo fundador.</p>
       <a href="#contact" class="pkg-btn pkg-btn-fill">Marcar Chamada de Descoberta</a>
     </div>
 
-    <!-- LEADERSHIP -->
-    <div class="pkg">
-      <i class="ti ti-compass pkg-icon" style="color:#00D4FF"></i>
-      <div class="pkg-name">TRANSFORMAÇÃO DE LIDERANÇA</div>
-      <div class="pkg-tagline">Coaching executivo e de equipas de liderança</div>
-      <div class="pkg-price"></div>
-      <div class="pkg-price-note">por projeto · 6–12 meses</div>
-      <hr class="pkg-divider">
-      <ul class="pkg-features">
-        <li>Avaliação da equipa de liderança (inteligência emocional, segurança psicológica, fluência ágil)</li>
-        <li>Sessões mensais de coaching executivo individual</li>
-        <li>Série de workshops para a equipa de liderança (liderança de serviço, gestão da mudança)</li>
-        <li>Programa de desenvolvimento Manager-as-Coach</li>
-        <li>Auditoria de cultura de segurança psicológica e plano de ação</li>
-        <li>Cascata de OKRs da estratégia ao nível da equipa</li>
-        <li>Mapeamento de stakeholders e coaching de influência</li>
-        <li>Facilitação e debrief de feedback 360°</li>
-        <li>Revisão trimestral de impacto no negócio</li>
-      </ul>
-      <p class="pkg-target">Ideal para: Organizações onde a liderança precisa de mudar mais depressa do que as equipas — C-suite, VPs e gestores seniores</p>
-      <a href="#contact" class="pkg-btn pkg-btn-outline">Marcar Chamada de Descoberta</a>
-    </div>
-
   </div>
 
-  <!-- ENTERPRISE ROW -->
-  <div class="enterprise-row" id="enterprise">
+  <h3 class="entry-title">→ Formas de começar com <span>baixo compromisso</span></h3>
+  <div class="entry-grid">
+    <div class="entry-card">
+      <i class="ti ti-message-circle" style="color:#00D4FF"></i>
+      <h4>Sessão de descoberta gratuita</h4>
+      <p>Uma conversa honesta sobre o seu contexto e objetivos. Sem discurso de venda, apenas escuta.</p>
+    </div>
+    <div class="entry-card">
+      <i class="ti ti-clipboard-check" style="color:#A8E040"></i>
+      <h4>Agile Readiness Assessment</h4>
+      <p>Um retrato de onde estão hoje as suas equipas e a liderança, antes de decidir qualquer coisa.</p>
+    </div>
+    <div class="entry-card">
+      <i class="ti ti-presentation" style="color:#00D4FF"></i>
+      <h4>Workshop gratuito trimestral</h4>
+      <p>Uma sessão online aberta para conhecer a abordagem antes de se comprometer.</p>
+    </div>
+    <div class="entry-card">
+      <i class="ti ti-flask" style="color:#A8E040"></i>
+      <h4>Prova de conceito de 2 semanas</h4>
+      <p>Um projeto curto e delimitado para testar a adequação num problema real.</p>
+    </div>
+  </div>
+
+  <div class="offer-terms">
     <div>
-      <div class="section-tag" style="margin-bottom:10px">Parceria Empresarial</div>
-      <div class="ent-title">SAFe / Transformação Ágil <span>em Larga Escala</span></div>
-      <p class="ent-desc">
-        Para organizações que escalam o Agile em múltiplas equipas ou unidades de negócio. Este é o projeto de transformação completo — desde o alinhamento estratégico e o PI Planning até à maturidade DevOps e ao coaching de liderança. Construído em torno de um lançamento faseado e medido, com KPIs de negócio claros em cada marco.
-      </p>
-      <div class="ent-tags">
-        <span class="ent-tag">Liderado por SAFe SPC</span>
-        <span class="ent-tag">6–18 meses</span>
-        <span class="ent-tag">Multi-equipa</span>
-        <span class="ent-tag">PI Planning</span>
-        <span class="ent-tag">Coaching de ART</span>
-        <span class="ent-tag">Train-the-Trainer</span>
-        <span class="ent-tag">Integração DevOps</span>
-        <span class="ent-tag">Preço Personalizado</span>
-      </div>
+      <h4>Propostas em três níveis</h4>
+      <p>Cada proposta tem três níveis (essencial, recomendado e premium) para ajustar o âmbito à sua ambição.</p>
     </div>
-    <div style="flex-shrink:0;">
-      <a href="#contact" class="btn-primary" style="white-space:nowrap">Pedir Proposta</a>
+    <div>
+      <h4>Impacto acordado à partida</h4>
+      <p>As métricas de impacto são acordadas com o seu sponsor antes de começar e revistas no fim.</p>
     </div>
-  </div>
-
-  <!-- ADD-ON: TRAINING -->
-  <div style="margin-top:48px;">
-    <h3 style="font-size:1.2rem; font-weight:800; margin-bottom:28px; color:var(--gray2);">
-      → Também disponível como <span style="color:var(--cyan)">Workshops de Formação avulsos</span>
-    </h3>
-    <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:16px;">
-      <div style="background:var(--card); border:1px solid var(--border); border-radius:8px; padding:24px;">
-        <div style="color:var(--cyan); font-weight:700; margin-bottom:8px;">Formação de Scrum Master</div>
-        <div style="color:var(--gray); font-size:.85rem; margin-bottom:12px;">Intensivo de 2 dias · Formação certificada CCP · Até 16 participantes</div>
-        <div style="color:var(--lime); font-size:.9rem; font-weight:700;"></div>
-      </div>
-      <div style="background:var(--card); border:1px solid var(--border); border-radius:8px; padding:24px;">
-        <div style="color:var(--cyan); font-weight:700; margin-bottom:8px;">Fundamentos Ágeis</div>
-        <div style="color:var(--gray); font-size:.85rem; margin-bottom:12px;">Workshop de 1 dia · Todos os níveis · Interativo e prático</div>
-        <div style="color:var(--lime); font-size:.9rem; font-weight:700;"></div>
-      </div>
-      <div style="background:var(--card); border:1px solid var(--border); border-radius:8px; padding:24px;">
-        <div style="color:var(--cyan); font-weight:700; margin-bottom:8px;">Segurança Psicológica</div>
-        <div style="color:var(--gray); font-size:.85rem; margin-bottom:12px;">Sessão de meio-dia · Equipas de liderança · Avaliação incluída</div>
-        <div style="color:var(--lime); font-size:.9rem; font-weight:700;"></div>
-      </div>
-      <div style="background:var(--card); border:1px solid var(--border); border-radius:8px; padding:24px;">
-        <div style="color:var(--cyan); font-weight:700; margin-bottom:8px;">SAFe para Equipas</div>
-        <div style="color:var(--gray); font-size:.85rem; margin-bottom:12px;">Curso de 2 dias · Facilitado por SPC · Preparação para PI Planning</div>
-        <div style="color:var(--lime); font-size:.9rem; font-weight:700;"></div>
-      </div>
+    <div>
+      <h4>Pequena por escolha</h4>
+      <p>No máximo três clientes de consultoria em simultâneo, para que cada cliente tenha atenção sénior.</p>
     </div>
   </div>
 </section>
