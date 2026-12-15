@@ -220,6 +220,30 @@
     .prob-card h3 { font-size:1.05rem; font-weight:700; margin-bottom:10px; }
     .prob-card p  { color:var(--gray); font-size:.9rem; line-height:1.6; }
 
+    /* ── TALK CARD (replaces embedded video) ── */
+    .talk {
+      margin-top:48px; display:grid; grid-template-columns:1.4fr 1fr; gap:40px; align-items:center;
+      background:linear-gradient(135deg, rgba(0,212,255,0.07), rgba(168,224,64,0.05));
+      border:1px solid rgba(0,212,255,0.25); border-radius:10px; padding:44px 48px;
+      position:relative; overflow:hidden;
+    }
+    .talk::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; background:linear-gradient(90deg,var(--cyan),var(--lime)); }
+    .talk-eyebrow { display:inline-flex; align-items:center; gap:8px; font-size:.75rem; letter-spacing:2px; text-transform:uppercase; font-weight:700; color:var(--cyan); margin-bottom:14px; }
+    .talk-eyebrow i { font-size:1.1rem; color:var(--lime); }
+    .talk h3 { font-size:clamp(1.4rem,2.6vw,1.9rem); font-weight:900; line-height:1.2; margin-bottom:16px; text-wrap:balance; }
+    .talk h3 span { color:var(--lime); }
+    .talk-text { color:var(--gray2); font-size:.98rem; line-height:1.75; margin-bottom:18px; }
+    .talk-close { color:var(--white); font-weight:600; font-size:.98rem; margin-bottom:28px; }
+    .talk-btns { display:flex; gap:14px; flex-wrap:wrap; }
+    .talk-btns .btn-primary, .talk-btns .btn-outline { padding:12px 26px; font-size:.92rem; display:inline-flex; align-items:center; gap:8px; }
+    .talk-stats { display:flex; flex-direction:column; gap:14px; }
+    .talk-stat { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:18px 22px; }
+    .talk-stat b {
+      display:block; font-size:1.9rem; font-weight:900; line-height:1.1;
+      background:linear-gradient(90deg,var(--cyan),var(--lime)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+    }
+    .talk-stat span { color:var(--gray); font-size:.85rem; }
+
     /* ── PACKAGES ── */
     .packages-grid {
       display:grid; grid-template-columns:repeat(3,1fr); gap:28px; margin-top:64px;
@@ -290,6 +314,44 @@
       background:rgba(168,224,64,0.12); border:1px solid rgba(168,224,64,0.3);
       color:var(--lime); padding:4px 12px; border-radius:3px; font-size:.78rem; font-weight:600;
     }
+
+    /* ── OFFER (Training & Consulting) ── */
+    .offer-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:28px; margin-top:64px; }
+    .offer-grid .pkg { padding:40px 36px; }
+    .offer-grid .pkg:hover { transform:none; }
+    .offer-for { color:var(--gray); font-size:.85rem; margin-bottom:24px; }
+    .offer-for b { color:var(--gray2); font-weight:600; }
+    .offer-entry {
+      background:rgba(168,224,64,0.08); border:1px solid rgba(168,224,64,0.3);
+      border-radius:6px; padding:14px 18px; margin-bottom:28px; font-size:.9rem; color:var(--gray2);
+    }
+    .offer-entry span { display:block; color:var(--lime); font-size:.72rem; font-weight:800; letter-spacing:2px; text-transform:uppercase; margin-bottom:4px; }
+    .offer-block { margin-bottom:24px; }
+    .offer-block h4 { font-size:.95rem; font-weight:800; color:var(--white); margin-bottom:2px; }
+    .offer-block .ob-meta { color:var(--cyan); font-size:.78rem; letter-spacing:.5px; margin-bottom:8px; }
+    .offer-block ul { list-style:none; }
+    .offer-block li {
+      padding:6px 0; font-size:.88rem; color:var(--gray2);
+      display:flex; align-items:flex-start; gap:10px; border-bottom:1px solid rgba(255,255,255,0.05);
+    }
+    .offer-block li::before { content:'✦'; color:var(--cyan); font-size:.7rem; margin-top:4px; flex-shrink:0; }
+    .offer-block li em { color:var(--gray); font-style:normal; font-size:.8rem; margin-left:auto; padding-left:12px; white-space:nowrap; }
+    .offer-note { color:var(--gray); font-size:.8rem; font-style:italic; margin:4px 0 28px; flex:1; }
+    .entry-title { font-size:1.2rem; font-weight:800; margin:56px 0 24px; color:var(--gray2); }
+    .entry-title span { color:var(--cyan); }
+    .entry-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
+    .entry-card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:22px 24px; }
+    .entry-card i { font-size:1.6rem; display:block; margin-bottom:10px; }
+    .entry-card h4 { color:var(--white); font-size:.95rem; font-weight:700; margin-bottom:6px; }
+    .entry-card p { color:var(--gray); font-size:.84rem; line-height:1.55; }
+    .offer-terms {
+      margin-top:32px; padding:28px 36px; border-radius:10px;
+      background:linear-gradient(135deg, rgba(0,212,255,0.07), rgba(168,224,64,0.05));
+      border:1px solid rgba(0,212,255,0.25);
+      display:grid; grid-template-columns:repeat(3,1fr); gap:28px;
+    }
+    .offer-terms h4 { color:var(--lime); font-size:.78rem; letter-spacing:2px; text-transform:uppercase; font-weight:800; margin-bottom:6px; }
+    .offer-terms p { color:var(--gray2); font-size:.88rem; line-height:1.6; }
 
     /* ── PROCESS ── */
     .process { background:var(--navy2); }
@@ -375,12 +437,20 @@
       .hero-inner { grid-template-columns:1fr; }
       .hero-logo-wrap { display:none; }
       .stats { grid-template-columns:repeat(2,1fr); padding:32px 24px; }
+      .talk { grid-template-columns:1fr; padding:32px 24px; gap:28px; }
       .problems-grid,
       .packages-grid,
       .testimonials-grid,
       .process-steps { grid-template-columns:1fr; }
       .process-steps::before { display:none; }
       .enterprise-row { grid-template-columns:1fr; }
+      .offer-grid, .offer-terms { grid-template-columns:1fr; }
+      .entry-grid { grid-template-columns:repeat(2,1fr); }
+    }
+    @media(max-width:560px){
+      .entry-grid { grid-template-columns:1fr; }
+      .offer-grid .pkg { padding:32px 22px; }
+      .offer-block li em { display:none; }
     }
   </style>
 
@@ -447,7 +517,7 @@
     Mindful<span>Agile</span>
   </a>
   <div class="nav-links">
-    <a href="#packages">Packages</a>
+    <a href="#packages">Services</a>
     <a href="#process">How It Works</a>
     <a href="#industries">Industries</a>
     <a href="#contact">Contact</a>
@@ -480,7 +550,7 @@
         <span class="pill">IMPROVE CONTINUOUSLY</span>
       </div>
       <div class="hero-btns">
-        <a href="#packages" class="btn-primary">Explore Packages</a>
+        <a href="#packages" class="btn-primary">Explore Services</a>
         <a href="#contact"  class="btn-outline">Book a Free Call</a>
       </div>
     </div><!-- /hero-content -->
@@ -515,11 +585,23 @@
   <div class="section-tag">Who This Is For</div>
   <h2 class="section-title">Your teams are capable.<br>The <span class="accent">system</span> is holding them back.</h2>
   <p class="section-sub">I work with organizations facing these challenges — and translate them into measurable business outcomes.</p>
-    <br/>
-    <div style="text-align:center;">
-        <iframe width="560" height="315" src="https://www.youtube.com/embed/oHDq1PcYkT4?si=LlLraCv7fSu1UHX2" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+  <div class="talk">
+    <div>
+      <div class="talk-eyebrow"><i class="ti ti-brand-youtube"></i>TED Talk · Atul Gawande · 17 min</div>
+      <h3>Yale hired a coach. Harvard didn’t.<br><span>Harvard won 4 times in 30 years.</span></h3>
+      <p class="talk-text">In 1875, Harvard and Yale played one of the first American football games. Yale hired a head coach; Harvard did not. Over the next three decades Harvard won just four times, until it hired a coach too. Sport learned the lesson early: everybody needs a coach, even the greatest in the world. Surgeon Atul Gawande applied it to himself. When his results stopped improving, he invited a retired professor to watch him operate, and within a year they were improving again.</p>
+      <p class="talk-close">The best athletes never stop being coached. Neither should your teams. That is the role we play.</p>
+      <div class="talk-btns">
+        <a href="https://www.youtube.com/watch?v=oHDq1PcYkT4" class="btn-primary" target="_blank" rel="noopener"><i class="ti ti-player-play"></i>Watch the Talk on YouTube</a>
+        <a href="#packages" class="btn-outline">See How We Coach</a>
+      </div>
     </div>
-    <p class="section-sub"></p>
+    <div class="talk-stats">
+        <div class="talk-stat"><b>1875</b><span>Yale hires a head coach. Harvard doesn’t.</span></div>
+        <div class="talk-stat"><b>4 wins</b><span>for Harvard in the next three decades</span></div>
+        <div class="talk-stat"><b>5 years</b><span>until a surgeon’s results plateaued, before he got a coach</span></div>
+    </div>
+  </div>
 
   <div class="problems-grid">
     <div class="prob-card">
@@ -555,133 +637,123 @@
   </div>
 </section>
 
-<!-- ── PACKAGES ──────────────────────────────────────────────────── -->
+<!-- ── OFFER: TRAINING & CONSULTING ─────────────────────────────── -->
 <section id="packages">
-  <div class="section-tag">Service Packages</div>
-  <h2 class="section-title">Choose the right<br><span class="lime">level of partnership</span></h2>
-  <p class="section-sub">All engagements start with a free discovery conversation to understand your context. Packages are customized to your industry, team size, and maturity level.</p>
+  <div class="section-tag">Training &amp; Consulting</div>
+  <h2 class="section-title">Two packages.<br><span class="lime">Senior delivery, every time.</span></h2>
+  <p class="section-sub">Mindful Agile is a boutique practice with exactly two packages: Training and Consulting. Every engagement is delivered by the founder, with no handover to junior teams, and starts with a diagnosis rather than a prescription.</p>
 
-  <div class="packages-grid">
+  <div class="offer-grid">
 
-    <!-- STARTER -->
+    <!-- TRAINING -->
     <div class="pkg">
-      <i class="ti ti-plant pkg-icon" style="color:#00D4FF"></i>
-      <div class="pkg-name">AGILE FOUNDATIONS</div>
-      <div class="pkg-tagline">Team-level coaching &amp; training</div>
-      <div class="pkg-price"></div>
-      <div class="pkg-price-note">per engagement · 4–6 weeks</div>
-      <hr class="pkg-divider">
-      <ul class="pkg-features">
-        <li>Agile / Scrum foundations workshop (1–2 days)</li>
-        <li>Team assessment and maturity baseline</li>
-        <li>Sprint facilitation and ceremony coaching (4 sprints)</li>
-        <li>JIRA / Confluence setup and process mapping</li>
-        <li>Team retrospective facilitation</li>
-        <li>Written recommendations report</li>
-      </ul>
-      <p class="pkg-target">Best for: Small teams (4–10 people) starting their Agile journey or needing a reset</p>
-      <a href="#contact" class="pkg-btn pkg-btn-outline">Get Started</a>
+      <i class="ti ti-school pkg-icon" style="color:#00D4FF"></i>
+      <div class="pkg-name">TRAINING</div>
+      <div class="pkg-tagline">Training designed by persona, not training for everyone</div>
+      <p class="offer-for"><b>For:</b> HR, department managers, Transformation Offices and PMOs</p>
+      <div class="offer-entry"><span>Start here</span>A closed half-day workshop for your team, such as <b>Psychological Safety in Practice</b>.</div>
+        <div class="offer-block">
+          <h4>Track 1 · Leadership &amp; Executive Excellence</h4>
+          <div class="ob-meta">CEOs, directors, engineering managers, HR and emerging leaders</div>
+          <ul>
+          <li>Agile Leadership in Uncertain Contexts<em>Half day</em></li>
+          <li>Difficult Conversations for Managers<em>Half day</em></li>
+          <li>Leadership Development Roadmap<em>Quarterly mentoring</em></li>
+          </ul>
+        </div>
+        <div class="offer-block">
+          <h4>Track 2 · High-Performing Teams</h4>
+          <div class="ob-meta">HR, department managers, Transformation Offices and PMOs</div>
+          <ul>
+          <li>Building High-Performing Teams<em>Full day</em></li>
+          <li>Internal Agile Facilitator Training<em>Full day + internal certificate</em></li>
+          <li>Psychological Safety in Practice<em>Half day</em></li>
+          </ul>
+        </div>
+        <div class="offer-block">
+          <h4>Track 3 · Business &amp; Technology Transformation</h4>
+          <div class="ob-meta">CIOs, CTOs, PMOs and scale-ups</div>
+          <ul>
+          <li>Agile Governance for PMOs<em>Full day</em></li>
+          <li>Leading Digital Transformation with AI<em>Half day</em></li>
+          <li>Agile Project Management Fundamentals<em>Full day</em></li>
+          <li>SAFe certified courses<em>2 days · SPC-led</em></li>
+          </ul>
+        </div>
+      <p class="offer-note">Delivered by a certified trainer (CCP). Concepts like psychological safety are turned into concrete behaviours, and internal facilitators are trained so the capability stays in your company.</p>
+      <a href="#contact" class="pkg-btn pkg-btn-outline">Talk About Training</a>
     </div>
 
-    <!-- FEATURED -->
+    <!-- CONSULTING -->
     <div class="pkg featured">
-      <div class="pkg-badge">MOST POPULAR</div>
-      <i class="ti ti-rocket pkg-icon" style="color:#A8E040"></i>
-      <div class="pkg-name">PERFORMANCE ACCELERATOR</div>
-      <div class="pkg-tagline">Embedded coaching for measurable results</div>
-      <div class="pkg-price"></div>
-      <div class="pkg-price-note">per quarter · 3-month engagement</div>
-      <hr class="pkg-divider">
-      <ul class="pkg-features">
-        <li class="lime">Everything in Foundations</li>
-        <li>Embedded Agile Coach (2–3 days/week on-site or remote)</li>
-        <li>Velocity and predictability improvement program</li>
-        <li>Leadership and Scrum Master 1:1 coaching sessions</li>
-        <li>OKR / KPI framework creation and alignment</li>
-        <li>Mid-point assessment with business impact report</li>
-        <li>Stakeholder communication and buy-in coaching</li>
-        <li>Quarterly planning facilitation (Big Room or team-level)</li>
-        <li>End-of-engagement ROI summary for leadership</li>
-      </ul>
-      <p class="pkg-target">Best for: Mid-size teams (10–40 people) that need embedded support to accelerate delivery and quality</p>
+      <i class="ti ti-compass pkg-icon" style="color:#A8E040"></i>
+      <div class="pkg-name">CONSULTING</div>
+      <div class="pkg-tagline">Coaching that starts from what happens in your teams, not from framework theory</div>
+      <p class="offer-for"><b>For:</b> CTOs, VPs of Engineering, Heads of Product and CIOs</p>
+      <div class="offer-entry"><span>Start here</span>The <b>Agile Readiness Assessment</b>: a diagnosis before any prescription.</div>
+        <div class="offer-block">
+          <h4>A · Agile Coaching &amp; Transformation</h4>
+          <div class="ob-meta">By the day</div>
+          <ul>
+          <li>Agile Readiness Assessment</li>
+          <li>Scrum Master as a Service</li>
+          <li>Team Coaching</li>
+          <li>SAFe Implementation</li>
+          <li>Agile Leadership Coaching</li>
+          </ul>
+        </div>
+        <div class="offer-block">
+          <h4>B · Fractional Leadership &amp; Advisory</h4>
+          <div class="ob-meta">Monthly retainer</div>
+          <ul>
+          <li>Fractional Technical Program Manager</li>
+          <li>Fractional Agile Lead</li>
+          <li>Product Backlog &amp; Roadmap Advisory</li>
+          <li>DevOps Process Audit</li>
+          </ul>
+        </div>
+      <p class="offer-note">Senior leadership part-time, without the cost of a full-time hire. Always delivered by the founder.</p>
       <a href="#contact" class="pkg-btn pkg-btn-fill">Book Discovery Call</a>
     </div>
 
-    <!-- LEADERSHIP -->
-    <div class="pkg">
-      <i class="ti ti-compass pkg-icon" style="color:#00D4FF"></i>
-      <div class="pkg-name">LEADERSHIP TRANSFORMATION</div>
-      <div class="pkg-tagline">Executive &amp; leadership team coaching</div>
-      <div class="pkg-price"></div>
-      <div class="pkg-price-note">per engagement · 6–12 months</div>
-      <hr class="pkg-divider">
-      <ul class="pkg-features">
-        <li>Leadership team assessment (EQ, Psychological Safety, Agile Fluency)</li>
-        <li>Monthly 1:1 executive coaching sessions</li>
-        <li>Leadership team workshop series (servant leadership, change management)</li>
-        <li>Manager-as-Coach development program</li>
-        <li>Psychological Safety culture audit and action plan</li>
-        <li>OKR cascade from strategy to team level</li>
-        <li>Stakeholder mapping and influence coaching</li>
-        <li>360° feedback facilitation and debrief</li>
-        <li>Quarterly business impact review</li>
-      </ul>
-      <p class="pkg-target">Best for: Organizations where leadership needs to change faster than the teams — C-suite, VPs, and senior managers</p>
-      <a href="#contact" class="pkg-btn pkg-btn-outline">Book Discovery Call</a>
-    </div>
-
   </div>
 
-  <!-- ENTERPRISE ROW -->
-  <div class="enterprise-row" id="enterprise">
+  <h3 class="entry-title">→ Low-commitment ways to <span>get started</span></h3>
+  <div class="entry-grid">
+    <div class="entry-card">
+      <i class="ti ti-message-circle" style="color:#00D4FF"></i>
+      <h4>Free discovery call</h4>
+      <p>An honest conversation about your context and goals. No pitch, just listening.</p>
+    </div>
+    <div class="entry-card">
+      <i class="ti ti-clipboard-check" style="color:#A8E040"></i>
+      <h4>Agile Readiness Assessment</h4>
+      <p>A baseline of where your teams and leadership are today, before deciding anything.</p>
+    </div>
+    <div class="entry-card">
+      <i class="ti ti-presentation" style="color:#00D4FF"></i>
+      <h4>Free quarterly workshop</h4>
+      <p>An open online session to experience the approach before committing.</p>
+    </div>
+    <div class="entry-card">
+      <i class="ti ti-flask" style="color:#A8E040"></i>
+      <h4>2-week proof of concept</h4>
+      <p>A short, contained engagement to test the fit on a real problem.</p>
+    </div>
+  </div>
+
+  <div class="offer-terms">
     <div>
-      <div class="section-tag" style="margin-bottom:10px">Enterprise Partnership</div>
-      <div class="ent-title">SAFe / Large-Scale <span>Agile Transformation</span></div>
-      <p class="ent-desc">
-        For organizations scaling Agile across multiple teams or business units. This is the full transformation engagement — from strategy alignment and PI Planning to DevOps maturity and leadership coaching. Built around a measured, phased rollout with clear business KPIs at every milestone.
-      </p>
-      <div class="ent-tags">
-        <span class="ent-tag">SAFe SPC-led</span>
-        <span class="ent-tag">6–18 months</span>
-        <span class="ent-tag">Multi-team</span>
-        <span class="ent-tag">PI Planning</span>
-        <span class="ent-tag">ART Coaching</span>
-        <span class="ent-tag">Train-the-Trainer</span>
-        <span class="ent-tag">DevOps Integration</span>
-        <span class="ent-tag">Custom Pricing</span>
-      </div>
+      <h4>Three-level proposals</h4>
+      <p>Every proposal comes in three levels (essential, recommended and premium) so the scope matches your ambition.</p>
     </div>
-    <div style="flex-shrink:0;">
-      <a href="#contact" class="btn-primary" style="white-space:nowrap">Request a Proposal</a>
+    <div>
+      <h4>Impact agreed up front</h4>
+      <p>Impact metrics are agreed with your sponsor before work starts, and reviewed at the end.</p>
     </div>
-  </div>
-
-  <!-- ADD-ON: TRAINING -->
-  <div style="margin-top:48px;">
-    <h3 style="font-size:1.2rem; font-weight:800; margin-bottom:28px; color:var(--gray2);">
-      → Also available as standalone <span style="color:var(--cyan)">Training Workshops</span>
-    </h3>
-    <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:16px;">
-      <div style="background:var(--card); border:1px solid var(--border); border-radius:8px; padding:24px;">
-        <div style="color:var(--cyan); font-weight:700; margin-bottom:8px;">Scrum Master Training</div>
-        <div style="color:var(--gray); font-size:.85rem; margin-bottom:12px;">2-day intensive · CCP-certified delivery · Up to 16 participants</div>
-        <div style="color:var(--lime); font-size:.9rem; font-weight:700;"></div>
-      </div>
-      <div style="background:var(--card); border:1px solid var(--border); border-radius:8px; padding:24px;">
-        <div style="color:var(--cyan); font-weight:700; margin-bottom:8px;">Agile Foundations</div>
-        <div style="color:var(--gray); font-size:.85rem; margin-bottom:12px;">1-day workshop · All levels · Interactive &amp; hands-on</div>
-        <div style="color:var(--lime); font-size:.9rem; font-weight:700;"></div>
-      </div>
-      <div style="background:var(--card); border:1px solid var(--border); border-radius:8px; padding:24px;">
-        <div style="color:var(--cyan); font-weight:700; margin-bottom:8px;">Psychological Safety</div>
-        <div style="color:var(--gray); font-size:.85rem; margin-bottom:12px;">Half-day session · Leadership teams · Assessment included</div>
-        <div style="color:var(--lime); font-size:.9rem; font-weight:700;"></div>
-      </div>
-      <div style="background:var(--card); border:1px solid var(--border); border-radius:8px; padding:24px;">
-        <div style="color:var(--cyan); font-weight:700; margin-bottom:8px;">SAFe for Teams</div>
-        <div style="color:var(--gray); font-size:.85rem; margin-bottom:12px;">2-day course · SPC-facilitated · Prep for PI Planning</div>
-        <div style="color:var(--lime); font-size:.9rem; font-weight:700;"></div>
-      </div>
+    <div>
+      <h4>Small by choice</h4>
+      <p>A maximum of three consulting clients at a time, so every client gets senior attention.</p>
     </div>
   </div>
 </section>
