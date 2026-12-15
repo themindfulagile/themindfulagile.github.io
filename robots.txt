@@ -1,7 +1,7 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://themindfulagile.github.io/sitemap.xml
+Sitemap: https://mindful-agile.com/sitemap.xml
 
 # Block common junk paths
 Disallow: /wp-admin/
