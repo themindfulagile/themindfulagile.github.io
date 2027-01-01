@@ -484,11 +484,18 @@ html.p-home { scroll-behavior:smooth; }
 .p-home footer p + p { margin-top:8px; }
 
 /* ── RESPONSIVE ── */
+/* Two-row header: the menu moves below the logo */
+@media(max-width:1260px){
+  html.p-home { scroll-padding-top:30px; }
+  .p-home nav { flex-wrap:wrap; height:auto; padding:12px 48px 0; }
+  .p-home .nav-brand { margin-right:auto; }
+  .p-home .nav-links { order:1; width:100%; flex-wrap:wrap; gap:0 28px; }
+  .p-home .nav-links a { padding:11px 0; white-space:nowrap; }
+}
 @media(max-width:900px){
-  .p-home nav { padding:0 24px; }
-  .p-home .nav-links { display:none; }
+  .p-home nav { padding:12px 24px 0; }
   .p-home section { padding:80px 24px; }
-  .p-home .hero { padding:100px 24px 60px; }
+  .p-home .hero { padding:140px 24px 60px; }
   .p-home .hero-inner { grid-template-columns:1fr; }
   .p-home .hero-logo-wrap { display:none; }
   .p-home .stats { grid-template-columns:repeat(2,1fr); padding:32px 24px; }
@@ -503,6 +510,15 @@ html.p-home { scroll-behavior:smooth; }
   .p-home .entry-grid { grid-template-columns:repeat(2,1fr); }
 }
 @media(max-width:560px){
+  /* The header scrolls away here, so the wrapped menu does not cover the page */
+  html.p-home { scroll-padding-top:0; }
+  .p-home nav { position:absolute; padding-bottom:6px; }
+  .p-home .nav-links { gap:0 22px; }
+  .p-home .nav-links a { padding:8px 0; }
+  .p-home .hero { padding-top:170px; }
+  /* The hero has the same button, and Contact is in the menu */
+  .p-home .nav-cta { display:none; }
+  .p-home .lang-switch { margin-right:0; }
   .p-home .entry-grid { grid-template-columns:1fr; }
   .p-home .offer-grid .pkg { padding:32px 22px; }
   .p-home .offer-block li em { display:none; }
