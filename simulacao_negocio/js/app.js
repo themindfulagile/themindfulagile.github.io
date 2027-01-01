@@ -1080,7 +1080,7 @@ function renderResumo(){
     <h2>Evolução</h2>
     <p class="hint">Vendas, gastos operacionais e resultado líquido por ano; a linha mostra a caixa no fim do ano.</p>
     ${grafico()}
-    <div class="legend"><span><i style="background:${P().vendas}"></i>Vendas</span><span><i style="background:${P().gastos}"></i>Gastos (FSE + pessoal)</span><span><i style="background:${P().rl}"></i>Resultado líquido</span><span><i style="background:${P().caixa};height:2px;vertical-align:3px"></i>Caixa</span></div>
+    <div class="legend"><span><i style="background:${P().vendas}"></i>Vendas</span><span><i style="background:${P().gastos}"></i>Gastos (FSE + pessoal)</span><span><i style="background:${P().rl}"></i>Resultado líquido</span><span><i class="line-2" style="background:${P().caixa}"></i>Caixa</span></div>
   </div>
   <div class="card scroll">
     <h2>Síntese</h2>
@@ -1326,7 +1326,7 @@ function renderAnalise(){
   const precisaAno = !METRICAS[ui.sensMet][2] || !METRICAS[ui.gsMet][2];
   const cen = S.cenarios.map((c,i)=>{ let Rc; try { Rc = calcular(normalizar(c.dados)); } catch(e){ return ""; }
     return `<tr><td class="lbl">${esc(c.nome)}</td><td>${eur(Rc.vendas[0])}</td><td>${eur(Rc.rl[0])}</td><td>${eur(Rc.rl[Math.min(3,N-1)])}</td><td>${eur(Math.min(...Rc.caixa))}</td><td>${eur(Rc.val.valVR)}</td><td>${isFinite(Rc.val.tirVR)?pct(Rc.val.tirVR):"n.a."}</td>
-      <td style="white-space:nowrap"><button class="link" data-cen-load="${i}">Carregar</button><button class="link" data-cen-upd="${i}" title="Substituir pelo plano atual">Atualizar</button><button class="x" data-cen-del="${i}" title="Apagar">×</button></td></tr>`; }).join("");
+      <td><button class="link" data-cen-load="${i}">Carregar</button><button class="link" data-cen-upd="${i}" title="Substituir pelo plano atual">Atualizar</button><button class="x" data-cen-del="${i}" title="Apagar">×</button></td></tr>`; }).join("");
   $("t-analise").innerHTML = ajuda("analise") + `
   <div class="card"><h2>Procurar objetivo</h2>
     <p class="hint">Calcula quanto uma variável tem de mudar para atingir um valor (ex.: que preço dá resultado líquido zero no primeiro ano?).</p>
@@ -1341,7 +1341,7 @@ function renderAnalise(){
 
   <div class="card scroll"><h2>Sensibilidade: volume × preço</h2>
     <p class="hint">Cada célula recalcula o plano completo. Clique numa célula para a aplicar no simulador. O centro (contorno escuro) é a situação atual.</p>
-    <div class="flex" style="margin-bottom:10px"><label class="f">Indicador<select data-ui="sensMet">${optsMet}</select></label>
+    <div class="flex mb-10"><label class="f">Indicador<select data-ui="sensMet">${optsMet}</select></label>
       ${precisaAno?`<label class="f">Ano<select data-ui="gsAno">${optsAno}</select></label>`:""}</div>
     <table class="heat"><thead><tr><th>Preço ↓ / Volume →</th>${passos.map(d=>`<th>${d>0?"+":""}${d}%</th>`).join("")}</tr></thead><tbody>
     ${grid.map((row,i)=>`<tr><th>${passos[i]>0?"+":""}${passos[i]}%</th>${row.map((v,j)=>`<td class="${i===2&&j===2?"base":""}" style="background:${cor(v)}" data-heat="${passos[j]},${passos[i]}" title="Volume ${passos[j]>0?"+":""}${passos[j]}%, preço ${passos[i]>0?"+":""}${passos[i]}%">${ui.sensMet==="margemSeg"? x2(v)+"%" : eur(v)}</td>`).join("")}</tr>`).join("")}
@@ -1353,7 +1353,7 @@ function renderAnalise(){
 
   <div class="card scroll"><h2>Cenários</h2>
     <p class="hint">Guarde versões do plano e compare-as lado a lado. Os cenários são incluídos no ficheiro JSON quando usa "Guardar".</p>
-    <div class="flex" style="margin-bottom:10px"><label class="f">Nome do cenário<input type="text" data-ui="nomeCen" value="${esc(ui.nomeCen)}" placeholder="ex.: Preço 700 €/dia"></label><button id="cenGuardar">Guardar plano atual como cenário</button></div>
+    <div class="flex mb-10"><label class="f">Nome do cenário<input type="text" data-ui="nomeCen" value="${esc(ui.nomeCen)}" placeholder="ex.: Preço 700 €/dia"></label><button id="cenGuardar">Guardar plano atual como cenário</button></div>
     ${S.cenarios.length ? `<table><thead><tr><th>Cenário</th><th>Vendas ${R.anos[0]}</th><th>RL ${R.anos[0]}</th><th>RL ${R.anos[Math.min(3,N-1)]}</th><th>Caixa mínima</th><th>VAL</th><th>TIR</th><th></th></tr></thead><tbody>
       <tr class="sub"><td class="lbl"><b>Plano atual${simAtivo()?" (com simulação)":""}</b></td><td>${eur(R.vendas[0])}</td><td>${eur(R.rl[0])}</td><td>${eur(R.rl[Math.min(3,N-1)])}</td><td>${eur(Math.min(...R.caixa))}</td><td>${eur(R.val.valVR)}</td><td>${isFinite(R.val.tirVR)?pct(R.val.tirVR):"n.a."}</td><td></td></tr>
       ${cen}</tbody></table>` : `<p class="note">Ainda não há cenários guardados.</p>`}</div>`;
@@ -1429,7 +1429,7 @@ function mcHistograma(vals, titulo){
   if (mn < 0 && mx > 0) s += `<line x1="${x(0)}" x2="${x(0)}" y1="${pt-6}" y2="${pt+ih}" stroke="${P().neg}" stroke-width="1.5" stroke-dasharray="4 3"/><text x="${x(0)+4}" y="${pt-10}" font-size="11" fill="${P().neg}">0</text>`;
   [[p5,"P5"],[p50,"Mediana"],[p95,"P95"]].forEach(([v,l]) => { s += `<line x1="${x(v)}" x2="${x(v)}" y1="${pt}" y2="${pt+ih}" stroke="${P().mediana}" stroke-width="1" stroke-dasharray="${l==="Mediana"?"":"2 3"}"/><text x="${x(v)}" y="${pt+ih+14}" font-size="11" text-anchor="middle" fill="${P().tinta}">${l}</text>`; });
   for (let i=0;i<=5;i++){ const v = mn + (mx-mn)*i/5; s += `<text x="${x(v)}" y="${H-6}" font-size="11" text-anchor="middle" fill="${P().texto}">${eur(v)}</text>`; }
-  s += `</svg><div class="legend"><span><i style="background:${P().vendas}"></i>Frequência</span><span><i style="background:${P().neg}"></i>Valores negativos</span><span><i style="background:${P().acum};height:3px;vertical-align:3px"></i>Probabilidade acumulada (eixo à direita)</span><span>Média: <b>${eur(media)} €</b></span><span>P5: ${eur(p5)} € · P95: ${eur(p95)} €</span></div>`;
+  s += `</svg><div class="legend"><span><i style="background:${P().vendas}"></i>Frequência</span><span><i style="background:${P().neg}"></i>Valores negativos</span><span><i class="line-3" style="background:${P().acum}"></i>Probabilidade acumulada (eixo à direita)</span><span>Média: <b>${eur(media)} €</b></span><span>P5: ${eur(p5)} € · P95: ${eur(p95)} €</span></div>`;
   return s;
 }
 
@@ -1448,7 +1448,7 @@ function mcLeque(key){
   s += `<polyline fill="none" stroke="${P().mediana}" stroke-width="2.5" points="${q.map((v,t)=>`${x(t)},${y(v[2])}`).join(" ")}"/>`;
   s += `<polyline fill="none" stroke="${P().acum}" stroke-width="2" stroke-dasharray="6 4" points="${det.map((v,t)=>`${x(t)},${y(v)}`).join(" ")}"/>`;
   anos.forEach((a,t) => { s += `<circle cx="${x(t)}" cy="${y(q[t][2])}" r="3.5" fill="${P().mediana}"><title>${a}: mediana ${eur(q[t][2])} € · P5 ${eur(q[t][0])} € · P95 ${eur(q[t][4])} €</title></circle><text x="${x(t)}" y="${H-8}" font-size="12" text-anchor="middle" fill="${P().texto}">${a}</text>`; });
-  s += `</svg><div class="legend"><span><i style="background:${P().banda1}"></i>P5–P95 (90% das simulações)</span><span><i style="background:${P().banda2}"></i>P25–P75 (50%)</span><span><i style="background:${P().mediana};height:3px;vertical-align:3px"></i>Mediana</span><span><i style="background:${P().acum};height:3px;vertical-align:3px"></i>Plano determinístico</span></div>`;
+  s += `</svg><div class="legend"><span><i style="background:${P().banda1}"></i>P5–P95 (90% das simulações)</span><span><i style="background:${P().banda2}"></i>P25–P75 (50%)</span><span><i class="line-3" style="background:${P().mediana}"></i>Mediana</span><span><i class="line-3" style="background:${P().acum}"></i>Plano determinístico</span></div>`;
   const linhas = [["P5",0],["P25",1],["Mediana",2],["P75",3],["P95",4]].map(([l,i]) => linha(l, q.map(v=>v[i]), i===2?"tot":""));
   return {svg:s, tabela:`<table>${anosHead()}<tbody>${linhas.join("")}${linha("Plano determinístico", det, "sub")}</tbody></table>`};
 }
@@ -1481,7 +1481,7 @@ function renderMonteCarlo(){
   const optsAno = R.anos.map((a,t)=>`<option value="${t}"${t===+C.ano?" selected":""}>${a}</option>`).join("");
   let out = "";
   if (aCorrer) out = `<div class="card"><h2>A simular…</h2><div class="prog"><div id="mcBarra"></div></div><p class="note" id="mcProg">A preparar</p><button id="mcCancelar">Cancelar</button></div>`;
-  else if (!res) out = `<div class="card"><p class="note" style="margin:0">Defina as incertezas acima e carregue em <b>Correr simulação</b>.</p></div>`;
+  else if (!res) out = `<div class="card"><p class="note m-0">Defina as incertezas acima e carregue em <b>Correr simulação</b>.</p></div>`;
   else {
     const A = res.amostras, n = A.length, ano = +C.ano, metD = MC_METRICAS[C.metrica];
     const prob = f => A.filter(f).length / n;
@@ -1491,7 +1491,7 @@ function renderMonteCarlo(){
     const pVal = prob(o => o.valVR > 0), pRl1 = prob(o => o.rl[0] < 0), pCred = prob(o => o.credito), pAcum = prob(o => o.rlAcum < 0);
     const leque = mcLeque(C.leque);
     out = `
-    ${desatual ? `<div class="res on bad" style="margin:0 0 14px">Os pressupostos mudaram desde a última simulação. <button class="link" id="mcCorrer2">Correr novamente</button></div>` : ""}
+    ${desatual ? `<div class="res on bad stale">Os pressupostos mudaram desde a última simulação. <button class="link" id="mcCorrer2">Correr novamente</button></div>` : ""}
     <div class="kpis">
       ${kpi("Probabilidade de VAL positivo", pct(pVal), "VAL com valor residual", pVal >= .8 ? "up" : pVal < .5 ? "dn" : "")}
       ${kpi("VAL esperado (média)", eur(sum(Array.from(ordVal))/ordVal.length)+" €", `P5 ${eur(percentil(ordVal,.05))} € · P95 ${eur(percentil(ordVal,.95))} €`)}
@@ -1501,12 +1501,12 @@ function renderMonteCarlo(){
     </div>
     <div class="card"><h2>Distribuição: ${metD[0]}${metD[2] ? " ("+R.anos[ano]+")" : ""}</h2>
       <p class="hint">${n.toLocaleString("pt-PT")} simulações em ${fDec.format(res.ms/1000)} s. Passe o rato pelas barras para ver cada intervalo.</p>
-      <div class="flex" style="margin-bottom:10px"><label class="f">Indicador<select data-mcui="metrica">${optsMet}</select></label>
+      <div class="flex mb-10"><label class="f">Indicador<select data-mcui="metrica">${optsMet}</select></label>
         ${metD[2] ? `<label class="f">Ano<select data-mcui="ano">${optsAno}</select></label>` : ""}</div>
       ${mcHistograma(vals, metD[0])}</div>
     <div class="card scroll"><h2>Intervalos ao longo do tempo</h2>
       <p class="hint">Faixas de resultados possíveis em cada ano, comparadas com o plano determinístico (sem incerteza).</p>
-      <div class="flex" style="margin-bottom:10px"><label class="f">Indicador<select data-mcui="leque">
+      <div class="flex mb-10"><label class="f">Indicador<select data-mcui="leque">
         <option value="rl"${C.leque==="rl"?" selected":""}>Resultado líquido</option><option value="caixa"${C.leque==="caixa"?" selected":""}>Caixa no fim do ano</option><option value="vendas"${C.leque==="vendas"?" selected":""}>Vendas</option></select></label></div>
       ${leque.svg}${leque.tabela}</div>
     <div class="card"><h2>Que incerteza mais pesa no resultado?</h2>
@@ -1519,13 +1519,13 @@ function renderMonteCarlo(){
     <p class="hint">O plano é recalculado milhares de vezes. Em cada simulação, cada variável é sorteada numa distribuição triangular (mínimo, mais provável, máximo), em % face aos pressupostos e ao simulador. A volatilidade anual acrescenta uma variação aleatória diferente em cada ano.</p>
     <div class="scroll"><table class="in mcvars"><thead><tr><th>Variável</th><th>Mínimo (%)</th><th>Mais provável (%)</th><th>Máximo (%)</th><th>Volatilidade anual (σ, %)</th></tr></thead>
       <tbody>${MC_VARS.map(linhaVar).join("")}</tbody></table></div>
-    <div class="flex" style="margin-top:12px">
+    <div class="flex mt-12">
       <label class="f">Nº de simulações<select data-mcui="n">${[500,1000,2000,5000,10000].map(v=>`<option value="${v}"${v===+C.n?" selected":""}>${v.toLocaleString("pt-PT")}</option>`).join("")}</select></label>
       <label class="f">Semente aleatória<input type="number" step="1" data-mc="semente" value="${num(C.semente)}"></label>
       <button class="primary" id="mcCorrer"${aCorrer?" disabled":""}>Correr simulação</button>
       <button id="mcNovaSemente" title="Nova semente aleatória e correr">Nova semente</button>
     </div>
-    <p class="note" style="margin-top:8px">A mesma semente dá sempre os mesmos resultados, para poder comparar alterações aos pressupostos.</p></div>
+    <p class="note mt-8">A mesma semente dá sempre os mesmos resultados, para poder comparar alterações aos pressupostos.</p></div>
   ${out}`;
   decorarTudo();
 }
@@ -1564,7 +1564,7 @@ function renderPressupostos(){
 
   <div class="card scroll"><h2>Fornecimentos e serviços externos (FSE)</h2><p class="hint">Valores anuais sem IVA. Desmarque "Fixo" para custos que variam com as vendas (ex.: subcontratação, comissões).</p>
     <table class="in">${anosHeadIn("Rubrica","<th>Fixo</th>")}<tbody>
-    ${S.fse.map((f,i)=>`<tr><td>${inp(`fse.${i}.nome`, f.nome, "name", "text")}</td><td style="text-align:center"><input type="checkbox" data-path="fse.${i}.fixo"${f.fixo?" checked":""}></td>${linhaAnos(`fse.${i}.valores`, f.valores)}<td><button class="x" data-del="fse.${i}" title="Remover">×</button></td></tr>`).join("")}
+    ${S.fse.map((f,i)=>`<tr><td>${inp(`fse.${i}.nome`, f.nome, "name", "text")}</td><td class="center"><input type="checkbox" data-path="fse.${i}.fixo"${f.fixo?" checked":""}></td>${linhaAnos(`fse.${i}.valores`, f.valores)}<td><button class="x" data-del="fse.${i}" title="Remover">×</button></td></tr>`).join("")}
     <tr class="tot"><td>Total FSE</td><td></td>${R.fse.map(v=>`<td>${eur(v)}</td>`).join("")}<td></td></tr>
     </tbody></table>
     <div class="row-actions"><button class="link" data-add="fse">+ Rubrica</button></div></div>
@@ -1590,7 +1590,7 @@ function renderPressupostos(){
       ${campo("Prazo médio de pagamento","geral.pmp",g.pmp,"dias")}
       ${campo("Reserva legal","geral.reservaLegal",g.reservaLegal,"% do resultado")}
       ${campo("Dividendos","geral.dividendos",g.dividendos,"% do resultado do ano anterior")}
-    </div><p class="note" style="margin-top:10px">Prejuízos fiscais: reporte sem limite temporal, dedução até 65% do lucro tributável.</p></div>
+    </div><p class="note mt-10">Prejuízos fiscais: reporte sem limite temporal, dedução até 65% do lucro tributável.</p></div>
 
   <div class="card scroll"><h2>Investimento em ativos fixos (CAPEX)</h2><p class="hint">Amortização em linha reta, ano completo a partir do ano de aquisição. Valores sem IVA.</p>
     <table class="in"><thead><tr><th>Ativo</th><th>Ano</th><th>Valor (€)</th><th>Vida útil (anos)</th><th></th></tr></thead><tbody>
@@ -1599,9 +1599,9 @@ function renderPressupostos(){
     <div class="row-actions"><button class="link" data-add="capex">+ Investimento</button></div></div>
 
   <div class="card scroll"><h2>Financiamento</h2><p class="hint">Capital social entra no ano 0. Empréstimos: desembolso no início do ano, juros sobre o capital em dívida, reembolso de capital constante após a carência.</p>
-    <div class="grid2" style="margin-bottom:12px">${campo("Capital social (ano 0)","capital.social",S.capital.social,"€")}</div>
+    <div class="grid2 mb-12">${campo("Capital social (ano 0)","capital.social",S.capital.social,"€")}</div>
     <table class="in">${anosHeadIn("Prestações suplementares / aumentos de capital (€)")}<tbody><tr><td></td>${linhaAnos("capital.suplementares", S.capital.suplementares)}<td></td></tr></tbody></table>
-    <table class="in" style="margin-top:12px"><thead><tr><th>Empréstimo</th><th>Ano</th><th>Montante (€)</th><th>Taxa (%)</th><th>Prazo total (anos)</th><th>Carência (anos)</th><th></th></tr></thead><tbody>
+    <table class="in mt-12"><thead><tr><th>Empréstimo</th><th>Ano</th><th>Montante (€)</th><th>Taxa (%)</th><th>Prazo total (anos)</th><th>Carência (anos)</th><th></th></tr></thead><tbody>
     ${S.emprestimos.length ? S.emprestimos.map((e,i)=>`<tr><td>${inp(`emprestimos.${i}.nome`, e.nome, "name", "text")}</td><td>${selAno(`emprestimos.${i}.ano`, e.ano)}</td><td>${inp(`emprestimos.${i}.valor`, e.valor)}</td><td>${inp(`emprestimos.${i}.taxa`, e.taxa, "small")}</td><td>${inp(`emprestimos.${i}.prazo`, e.prazo, "small")}</td><td>${inp(`emprestimos.${i}.carencia`, e.carencia, "small")}</td><td><button class="x" data-del="emprestimos.${i}" title="Remover">×</button></td></tr>`).join("") : `<tr><td colspan="7" class="note">Sem empréstimos.</td></tr>`}
     </tbody></table>
     <div class="row-actions"><button class="link" data-add="emprestimos">+ Empréstimo</button></div></div>
