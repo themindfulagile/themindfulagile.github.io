@@ -441,6 +441,13 @@ html.p-home { scroll-behavior:smooth; }
   transition:.2s;
 }
 .p-home .ind-chip:hover { border-color:var(--cyan); color:var(--cyan); }
+.p-home .ind-chip .ti { margin-right:6px; }
+.p-home .industries .section-sub { margin:0 auto; text-align:center; }
+.p-home .client-list {
+  display:flex; flex-wrap:wrap; justify-content:center; gap:24px;
+  margin-top:48px; color:var(--gray); font-size:.9rem; letter-spacing:1px;
+}
+.p-home .client-list .sep { color:var(--border); }
 
 /* ── CTA ── */
 .p-home .cta-section {
@@ -453,6 +460,8 @@ html.p-home { scroll-behavior:smooth; }
 .p-home .cta-section h2 { font-size:clamp(2rem,4vw,3.2rem); font-weight:900; margin-bottom:16px; }
 .p-home .cta-section p { color:var(--gray2); font-size:1.1rem; margin-bottom:48px; max-width:560px; margin-inline:auto; }
 .p-home .cta-btns { display:flex; gap:16px; justify-content:center; flex-wrap:wrap; }
+.p-home .cta-btns .ti { margin-right:6px; }
+.p-home .cta-section h2 span { color:var(--cyan); }
 .p-home .contact-row {
   display:flex; justify-content:center; gap:40px; flex-wrap:wrap;
   margin-top:56px; padding-top:40px;
@@ -460,6 +469,11 @@ html.p-home { scroll-behavior:smooth; }
 }
 .p-home .contact-item { display:flex; align-items:center; gap:10px; color:var(--gray2); font-size:.9rem; }
 .p-home .contact-item .ci { color:var(--cyan); font-size:1.2rem; vertical-align:-2px; }
+.p-home .contact-item a { color:var(--gray2); text-decoration:none; }
+
+/* ── ICON COLOURS (after the icon rules they override) ── */
+.p-home .ti.is-cyan { color:var(--cyan); }
+.p-home .ti.is-lime { color:var(--lime); }
 
 /* ── FOOTER ── */
 .p-home footer {
@@ -467,6 +481,7 @@ html.p-home { scroll-behavior:smooth; }
   padding:32px 48px; text-align:center; color:var(--gray); font-size:.82rem;
 }
 .p-home footer a { color:var(--cyan); text-decoration:none; }
+.p-home footer p + p { margin-top:8px; }
 
 /* ── RESPONSIVE ── */
 @media(max-width:900px){
@@ -783,6 +798,9 @@ html.p-sim,.p-sim body{margin:0;background:var(--bg);color:var(--ink);font:14px/
 .p-sim .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
 .p-sim .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 
+.p-sim .legend i.line-2{height:2px;vertical-align:3px}
+.p-sim .legend i.line-3{height:3px;vertical-align:3px}
+
 /* ---------- simulador ---------- */
 .p-sim #simCard{background:linear-gradient(180deg,#ffffff 0%,#f7fcfd 100%)}
 .p-sim .sim{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 22px}
@@ -863,6 +881,16 @@ html.p-sim,.p-sim body{margin:0;background:var(--bg);color:var(--ink);font:14px/
 .p-sim .prog div{height:100%;width:0;background:var(--swirl,var(--teal));background-color:var(--teal);transition:width .15s}
 .p-sim table.mcvars input[type=number]{width:90px}
 .p-sim .kpi .v.up{color:var(--lime-ink)} .p-sim .kpi .v.dn{color:var(--neg)}
+
+/* ---------- espaçamentos ---------- */
+.p-sim .m-0{margin:0}
+.p-sim .mt-8{margin-top:8px}
+.p-sim .mt-10{margin-top:10px}
+.p-sim .mt-12{margin-top:12px}
+.p-sim .mb-10{margin-bottom:10px}
+.p-sim .mb-12{margin-bottom:12px}
+.p-sim .center{text-align:center}
+.p-sim .res.stale{margin:0 0 14px}
 
 /* ---------- rodapé e avisos ---------- */
 .p-sim footer{max-width:1280px;margin:0 auto;padding:4px 20px 30px;color:var(--muted);font-size:12px;display:flex;gap:10px;align-items:center}
