@@ -74,7 +74,7 @@
   let S = clean(load(KEY)), earlier = null;
   let tab = "collect", radar = null, compare = "", open = new Set(), draft = null, local = false;
   let warned = false;
-  const save = () => { if (S && !store(KEY, S) && !warned) { warned = true; toast("This browser is not saving your work. Use Save file before you close the page."); } };
+  const save = () => { if (S && !store(KEY, S) && !warned) { warned = true; toast("This browser is not saving your work. Use Export JSON before you close the page."); } };
 
   /* ── Statistics ── */
   function stat(id, people = S.people) {
@@ -167,7 +167,7 @@
   /* ── Workspace ── */
   function work() {
     if (!S.radars.includes(radar)) radar = S.radars[0];
-    $("#tools").innerHTML = `<button data-do="savefile">Save file</button><button data-do="open">Open</button><button data-do="csv">CSV</button><button data-do="new">New</button>`;
+    $("#tools").innerHTML = `<button data-do="json">Export JSON</button><button data-do="csv">Export CSV</button><button data-do="open">Open</button><button data-do="new">New</button>`;
     const tabs = { collect: `Answers (${S.people.length})`, results: "Results", actions: `Actions (${S.actions.length})`, report: "Report" };
     app.innerHTML = `<div class="wrap stack"><div class="noprint stack">
       <div class="grid2"><div><label for="name">Team or system</label><input type="text" id="name" maxlength="120" value="${esc(S.name)}" autocomplete="off"></div><div><label for="date">Date</label><input type="date" id="date" value="${S.date}"></div></div>
@@ -294,6 +294,20 @@
     if (added + replaced) { save(); work(); }
     toast([added && `${plural(added, "answer")} added.`, replaced && `${plural(replaced, "answer")} replaced.`, bad.length && `${plural(bad.length, "code")} not added. The first one ${bad[0]}.`].filter(Boolean).join(" "));
   }
+  /* The saved assessment plus readable results. Opening the file reads only the
+     saved part and works the results out again, so editing "results" has no effect. */
+  function exportData() {
+    const round = n => n === null ? null : Math.round(n * 100) / 100;
+    return { ...S, exportedAt: new Date().toISOString(), results: S.radars.map(id => ({
+      radar: byId[id].name,
+      practices: byId[id].items.map(i => { const s = stat(i.id); return {
+        id: i.id, section: i.section, practice: i.name, question: i.ask,
+        average: round(s.avg), lowest: s.n ? s.lo : null, highest: s.n ? s.hi : null,
+        scored: s.n, doNotKnow: s.unknown, evidenceSeen: !!S.evidence[i.id], notes: S.notes[i.id] || ""
+      }; }),
+      discussFirst: topics(byId[id]).map(x => ({ id: x.i.id, practice: x.i.name, reason: x.why }))
+    })) };
+  }
   function csv() {
     const safe = v => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
     const rows = [["Radar", "Section", "Practice", "Average", "Lowest", "Highest", "Do not know", "Evidence seen", "Notes", ...S.people.map((p, i) => `Answer ${i + 1} (${DATA.roles[p.role]})`)]];
@@ -302,7 +316,7 @@
   }
   function go(id) { open.add(id); const d = document.getElementById("p-" + id); if (!d) return; d.open = true; d.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" }); $("summary", d).focus({ preventScroll: true }); }
   const unsaved = () => S && !S.example && (S.people.length || S.actions.length);
-  const replaceOk = () => !unsaved() || confirm("This replaces the assessment in this browser. Save a file first if you want to keep it. Continue?");
+  const replaceOk = () => !unsaved() || confirm("This replaces the assessment in this browser. Use Export JSON first if you want to keep it. Continue?");
 
   /* ── Events ── */
   let fileUse = "open";
@@ -311,7 +325,7 @@
     example() { S = example(); tab = "results"; earlier = null; compare = ""; open.clear(); save(); work(); scrollTo(0, 0); },
     new() { if (!replaceOk()) return; S = null; store(KEY, null); earlier = null; compare = ""; open.clear(); home(); scrollTo(0, 0); },
     open() { fileUse = "open"; $("#file").click(); }, openearlier() { fileUse = "earlier"; $("#file").click(); },
-    savefile() { download(fileName("json"), JSON.stringify(S, null, 2), "application/json"); }, csv() { download(fileName("csv"), csv(), "text/csv"); },
+    json() { download(fileName("json"), JSON.stringify(exportData(), null, 2), "application/json"); }, csv() { download(fileName("csv"), csv(), "text/csv"); },
     print() { print(); }, copylink() { copy(inviteLink(), "Link copied."); }, addcodes() { addCodes($("#codes").value); },
     answerhere() { if (S.example) return toast(EXAMPLE_ONLY); startAnswers(S.radars, true); }, leave() { if (!Object.keys(draft.a).length || confirm("Leave without adding these answers?")) { draft = null; work(); } },
     begin() { const r = $("#role").value; if (!r) return toast("Choose your role first."); draft.role = r; const i = qItems().findIndex(x => !(x.id in draft.a)); draft.at = i < 0 ? 0 : i; question(); },
